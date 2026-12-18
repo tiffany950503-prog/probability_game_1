@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>骰子大富翁：土地競標</title>
+<meta name="claude:search" content="一款學習離散機率的骰子小遊戲：每回合擲兩顆骰子，點數和 2 到 12 對應 11 塊地。玩家用籌碼買地、花費用把某塊地的收益加倍、或購買保險，並即時看到期望值、標準差與三角形機率分布。類似大富翁與賭桌押注的機率教學遊戲，附步驟式新手教學、白話的划不划算提示與大數法則模擬實驗。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#1f45c9,#14298a);
+--card:light-dark(#ffffff,#1d3399);
+--card2:light-dark(#eef2ff,#24409f);
+--ink:light-dark(#14193a,#f3f5ff);
+--mute:light-dark(#5a6283,#b9c3ee);
+--on:#ffffff;
+--sun:#ffc531;
+--sunk:#2a1f00;
+--hot:#ff5a4e;
+--good:light-dark(#0f7a43,#7ef0b0);
+--line:light-dark(#d6dcf3,#3653b8);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 14px}
+button:focus-visible,label:focus-within{outline:3px solid var(--sun);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
+h1{font:900 clamp(30px,5vw,48px)/1.05 "Noto Sans TC",sans-serif;margin:0}
+.sub{margin:6px 0 0;color:#dbe3ff;max-width:60ch}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:rgba(255,255,255,.12);border-radius:14px;padding:8px 14px;min-width:96px}
+.stat small{display:block;color:#dbe3ff;font-size:13px}
+.stat b{font:800 26px/1.1 "Baloo 2",sans-serif}
+.stat.chips b{color:var(--sun)}
+.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.grid{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}}
+.board{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.plot{background:var(--card);color:var(--ink);border-radius:16px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;border:3px solid transparent;transition:transform .15s}
+.plot.own{border-color:var(--sun)}
+.plot.hit{background:var(--sun);color:var(--sunk);transform:translateY(-4px)}
+.plot.hit .mute,.plot.hit .ev{color:var(--sunk)}
+.top{display:flex;align-items:baseline;gap:8px}
+.num{font:800 38px/1 "Baloo 2",sans-serif}
+.nm{font-weight:700;font-size:15px}
+.mute{color:var(--mute);font-size:13px}
+.ways{display:flex;gap:3px}
+.ways i{flex:1;height:8px;border-radius:3px;background:var(--line)}
+.ways i.f{background:var(--bg)}
+.plot.hit .ways i.f{background:var(--sunk)}
+.odds{font-weight:700}.odds .mute{white-space:nowrap}
+.odds b{font:800 20px "Baloo 2",sans-serif}
+.ev{font-size:13px;font-weight:500}
+.ev.pos{color:var(--good)}.ev.neg{color:var(--hot)}
+.stake{display:flex;align-items:center;gap:6px;margin-top:4px}
+.stake button{background:var(--card2);color:var(--ink);font-weight:900;font-size:20px;padding:0;width:44px}
+.stake span{flex:1;text-align:center;font:800 20px "Baloo 2",sans-serif}
+.dbl{background:var(--card2);color:var(--ink);font-size:13px;font-weight:700;min-height:40px;padding:0 8px}
+.dbl[aria-pressed=true]{background:var(--hot);color:#fff}
+.tray{margin-top:18px;background:var(--card);color:var(--ink);border-radius:20px;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:700px){.tray{grid-template-columns:auto minmax(0,1fr)}}
+.dice{display:flex;gap:14px;align-items:center;justify-content:center}
+.die{width:84px;height:84px;background:#fff;border-radius:18px;box-shadow:inset 0 -6px 0 #d7dcf0,0 4px 0 rgba(0,0,0,.25);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12px;gap:4px}
+.die i{border-radius:50%}.die i.p{background:#14193a}
+.die.r i.p{background:var(--hot)}
+.eq{font:800 34px "Baloo 2",sans-serif;color:var(--ink);min-width:60px;text-align:center}
+.ctrl{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg button{background:var(--card2);color:var(--ink);font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.ghost{background:var(--card2);color:var(--ink);font-weight:700}
+.ins{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border-radius:14px;padding:10px 12px;cursor:pointer}
+.ins input{width:22px;height:22px;margin-top:3px;accent-color:var(--bg);flex:none}
+.ins p{margin:0;font-size:14px}
+.go{background:var(--sun);color:var(--sunk);font-weight:900;font-size:20px;min-height:56px;box-shadow:0 4px 0 #c48f00}
+.go:active{transform:translateY(2px);box-shadow:0 2px 0 #c48f00}
+.msg{font-size:15px;margin:0;min-height:1.5em}
+.msg b{font-family:"Baloo 2",sans-serif;font-size:18px}
+.side{display:flex;flex-direction:column;gap:18px}
+.panel{background:var(--card);color:var(--ink);border-radius:20px;padding:16px}
+.panel h2{font:900 20px/1.2 "Noto Sans TC",sans-serif;margin:0 0 10px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:15px}
+.kv b{font:800 18px "Baloo 2",sans-serif;text-align:end}
+.kv .big{font-size:24px}
+.pos{color:var(--good)}.neg{color:var(--hot)}
+.chart{display:flex;gap:4px;align-items:flex-end;height:150px;border-bottom:2px solid var(--line);margin-top:8px}
+.col{flex:1;height:100%;position:relative;display:flex;align-items:flex-end}
+.col .bar{width:100%;background:var(--bg);border-radius:5px 5px 0 0;opacity:.85}
+.col .bar.mine{background:var(--sun);opacity:1}
+.col .th{position:absolute;left:-2px;right:-2px;height:3px;background:var(--hot);border-radius:2px}
+.axis{display:flex;gap:4px;font:700 13px "Baloo 2",sans-serif;color:var(--mute)}
+.axis span{flex:1;text-align:center}
+.legend{font-size:13px;color:var(--mute);margin:8px 0 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:220px;overflow:auto}
+.log li{display:grid;grid-template-columns:3.2em 3.4em minmax(0,1fr) auto;gap:6px;padding:5px 0;border-bottom:1px solid var(--line)}
+.log li b{font-family:"Baloo 2",sans-serif}
+.learn{margin-top:22px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.learn div{background:rgba(255,255,255,.1);border-radius:16px;padding:14px 16px}
+.learn h3{margin:0 0 6px;font-size:17px;color:var(--sun)}
+.learn p{margin:0;font-size:15px;color:#e6ebff}
+.over{position:fixed;inset:0;background:rgba(10,15,50,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.over.show{display:flex}
+.over .panel{max-width:440px;width:100%;text-align:center}
+.over h2{font-size:28px}
+.over .score{font:800 56px/1 "Baloo 2",sans-serif;color:var(--bg);margin:8px 0}
+.help{background:var(--sun);color:var(--sunk);font-weight:900;font-size:17px;align-self:center}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;counter-reset:s}
+.steps li{counter-increment:s;background:var(--card2);border-radius:12px;padding:6px 10px 6px 40px;font-size:14px;position:relative;color:var(--mute)}
+.steps li::before{content:counter(s);position:absolute;left:8px;top:50%;translate:0 -50%;width:24px;height:24px;border-radius:50%;background:var(--line);color:var(--ink);font:800 15px/24px "Baloo 2",sans-serif;text-align:center}
+.steps li.now{background:var(--ink);color:var(--card);font-weight:700}
+.steps li.now::before{background:var(--sun);color:var(--sunk)}
+.steps li.done::before{content:"✓";background:var(--good);color:#fff}
+.lbl{font-size:13px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.tut{max-width:520px!important;text-align:start!important}
+.tut .pic{background:var(--card2);border-radius:14px;padding:12px 14px;margin:10px 0;font-size:15px}
+.tut p{margin:8px 0}
+.tut .dots{display:flex;gap:6px;justify-content:center;margin:10px 0}
+.tut .dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.tut .dots i.on{background:var(--bg)}
+.tut .nav{display:flex;gap:8px}
+.tut .nav button{flex:1}
+.learn .eg{display:block;margin-top:8px;color:#fff;font-weight:500}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>骰子大富翁：土地競標</h1>
+      <p class="sub">你是地產商。每回合擲兩顆骰子，加起來是幾，那塊地就收租。7 號地常中但給得少，2 號地很難中但給得多——哪個比較划算？</p>
+    </div>
+    <div class="stats">
+      <div class="stat chips"><small>籌碼</small><b id="sChips">1000</b></div>
+      <div class="stat"><small>回合</small><b id="sRound">1/15</b></div>
+      <div class="stat"><small>理論上平均該賺</small><b id="sEv">0</b></div>
+      <div class="stat"><small>實際賺了</small><b id="sReal">0</b></div>
+      <button class="help" id="helpBtn">怎麼玩？</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <main>
+      <div class="board" id="board"></div>
+      <section class="tray">
+        <div class="dice">
+          <div class="die" id="d1"></div>
+          <div class="die r" id="d2"></div>
+          <div class="eq" id="eq">?</div>
+        </div>
+        <div class="ctrl">
+          <ol class="steps" id="steps">
+            <li>選每次放幾個籌碼</li><li>在想買的地按 ＋</li><li>想要可加倍或買保險</li><li>按「擲骰子」</li>
+          </ol>
+          <div class="row seg" id="chipSeg">
+            <span class="lbl">每按一次 ＋ 放</span>
+            <button data-c="10">10</button><button data-c="50">50</button><button data-c="100">100</button>
+          </div>
+          <label class="ins" for="insBox">
+            <input type="checkbox" id="insBox">
+            <p id="insText"></p>
+          </label>
+          <div class="row">
+            <button class="ghost" id="clearBtn">清空下注</button>
+            <button class="ghost" id="repeatBtn">沿用上回合</button>
+            <button class="ghost" id="hintBtn" aria-pressed="false">幫我算划不划算</button>
+          </div>
+          <button class="go" id="goBtn">擲骰子</button>
+          <p class="msg" id="msg"></p>
+        </div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>這回合幫你算好了</h2>
+        <div class="kv" id="ana"></div>
+        <p class="note">「平均」是玩很多很多次的平均，不是保證。這一回合還是可能大賺，也可能全輸。</p>
+      </section>
+      <section class="panel">
+        <h2>哪個點數最常出現？</h2>
+        <div class="chart" id="chart"></div>
+        <div class="axis" id="axis"></div>
+        <p class="legend"><i style="background:var(--hot)"></i>紅線：照算的應該出現多少 &nbsp;<i style="background:var(--bg)"></i>藍柱：真的擲出來多少 &nbsp;<i style="background:var(--sun)"></i>黃柱：你買的地</p>
+        <p class="legend" id="simN"></p>
+        <div class="row" style="margin-top:8px">
+          <button class="ghost" data-sim="100">一口氣擲 100 次</button>
+          <button class="ghost" data-sim="1000">一口氣擲 1000 次</button>
+          <button class="ghost" id="simClr">清除</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>戰績</h2>
+        <ul class="log" id="log"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <section class="learn" id="learn"></section>
+</div>
+
+<div class="over" id="tut"><div class="panel tut" role="dialog" aria-labelledby="tutH">
+  <h2 id="tutH"></h2>
+  <div id="tutB"></div>
+  <div class="dots" id="tutDots"></div>
+  <div class="nav"><button class="ghost" id="tutPrev">上一步</button><button class="go" id="tutNext">下一步</button></div>
+</div></div>
+
+<div class="over" id="over"><div class="panel">
+  <h2 id="ovTitle">遊戲結束</h2>
+  <div class="score" id="ovScore">0</div>
+  <p id="ovText"></p>
+  <button class="go" id="ovBtn" style="width:100%">再玩一局</button>
+</div></div>
+
+<script>
+{
+const NAMES={2:'火山島',3:'沙漠綠洲',4:'漁港',5:'果園',6:'老街',7:'市中心',8:'車站前',9:'大學城',10:'科學園區',11:'海景山丘',12:'月球基地'};
+const SUMS=[2,3,4,5,6,7,8,9,10,11,12];
+const TUT=[
+ ['這是什麼遊戲？','地圖上有 11 塊地，編號 2 到 12。每回合擲兩顆骰子，<b>兩個點數加起來是幾，那塊地就收租</b>：有押在那塊地上的人就拿錢，押在別塊地的錢就沒了。','例：骰出 3 和 4 → 加起來 7 → 押在 7 號「市中心」的人拿錢。'],
+ ['為什麼 7 最常出現？','兩顆骰子一共有 6 × 6 ＝ 36 種丟法。加起來是 7 的有 6 種（1+6、2+5、3+4、4+3、5+2、6+1），加起來是 2 的只有 1 種（1+1）。所以<b>丟 36 次，7 大約出現 6 次，2 大約只出現 1 次</b>。','每塊地上的藍色小格子，就是「36 種丟法裡有幾種會中」。中間格子多，兩邊格子少，排起來像三角形。'],
+ ['中了能拿回多少？','每塊地寫著「押 1 拿回多少」。7 號地很常中，所以給得少（大約 6）；2 號地很難中，所以給得多（大約 36）。<b>容易中＝給得少，難中＝給得多。</b>','例：在 7 號地押 10，拿回寫 6 → 骰出 7 拿回 60；骰到別的數字，這 10 就沒了。'],
+ ['怎麼知道划不划算？','想像同一塊地押 36 次、每次押 1，一共付 36。7 號地大約會中 6 次。如果每次拿回 6.5，一共拿回 39 → <b>比付出去的多，長期是賺的</b>。如果每次只拿回 5.5，一共 33 → 長期是虧的。','每回合價格都會變。按「幫我算划不划算」，每塊地會顯示「每押 100 平均賺或虧多少」。綠色＝划算，紅色＝不划算。'],
+ ['加倍和保險是什麼？','<b>獎金加倍</b>：多付一點錢，如果骰到這塊地就拿雙倍。<br><b>安慰獎保險</b>：先付一筆保費，萬一骰到你沒買的地，退你一半押注。','兩個都是「先花錢換好處」，不一定划算，要看那回合的價格。打開「幫我算划不划算」就會告訴你。'],
+ ['開始玩吧！','① 選每按一次放幾個籌碼　② 在想買的地按 ＋（可以買好幾塊）　③ 想要的話按加倍或勾保險　④ 按「擲骰子」','你有 1000 個籌碼、15 回合，最後籌碼越多越好。記得：平均划算不代表每次都贏，玩越多次才越準。'],
+];
+const ways=s=>6-Math.abs(s-7);
+const P=s=>ways(s)/36;
+const START=1000,ROUNDS=15,REFUND=0.5;
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const $=id=>document.getElementById(id);
+const r1=x=>Math.round(x*10)/10;
+const sign=x=>(x>0?'+':'')+(Math.round(x*100)/100);
+const pct=x=>(x*100).toFixed(1)+'%';
+const die=()=>1+Math.floor(Math.random()*6);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let S;
+function market(){
+  const odds={};
+  for(const s of SUMS) odds[s]=r1(36/ways(s)*(0.82+Math.random()*0.3));
+  S.odds=odds;
+  S.dblRate=Math.round((0.7+Math.random()*0.6)*20)/20;
+  S.insRate=Math.round((0.3+Math.random()*0.2)*100)/100;
+}
+function fresh(){
+  S={chips:START,round:1,bets:{},dbl:{},ins:false,phase:'bet',last:null,prev:null,hist:{},sim:{},log:[],evSum:0,chip:50,hint:false};
+  market();
+}
+const bet=s=>S.bets[s]||0;
+function costs(){
+  let stake=0,fee=0;
+  for(const s of SUMS){stake+=bet(s);if(S.dbl[s]&&bet(s))fee+=Math.ceil(bet(s)*S.dblRate);}
+  const prem=S.ins&&stake?Math.ceil(stake*S.insRate):0;
+  return {stake,fee,prem,total:stake+fee+prem,refund:Math.floor(stake*REFUND)};
+}
+function payout(x,c){
+  let p=bet(x)*S.odds[x]*(S.dbl[x]?2:1);
+  if(S.ins&&c.stake&&!bet(x))p+=c.refund;
+  return Math.round(p);
+}
+function analysis(){
+  const c=costs();let ev=0,ev2=0,hit=0;
+  for(const x of SUMS){const n=payout(x,c)-c.total;ev+=P(x)*n;ev2+=P(x)*n*n;if(bet(x))hit+=P(x);}
+  return {c,ev,sd:Math.sqrt(Math.max(0,ev2-ev*ev)),hit};
+}
+
+function dieHTML(el,v){el.innerHTML=Array.from({length:9},(_,i)=>`<i class="${v&&PIPS[v].includes(i)?'p':''}"></i>`).join('');}
+
+function render(){
+  const a=analysis(),c=a.c,busy=S.phase!=='bet';
+  const hitSum=S.phase==='result'&&S.last?S.last.sum:0;
+  $('board').innerHTML=SUMS.map(s=>{
+    const w=ways(s),e=P(s)*S.odds[s]-1,b=bet(s),de=P(s)*S.odds[s]-S.dblRate;
+    return `<div class="plot ${b?'own':''} ${hitSum===s?'hit':''}" data-s="${s}">
+      <div class="top"><span class="num">${s}</span><span class="nm">${NAMES[s]}</span></div>
+      <div class="ways" aria-hidden="true">${Array.from({length:6},(_,i)=>`<i class="${i<w?'f':''}"></i>`).join('')}</div>
+      <div class="mute">36 次裡約中 ${w} 次</div>
+      <div class="odds">押 1 拿回 <b>${S.odds[s]}</b></div>
+      <div class="mute">不賺不賠的價：${r1(36/w)}</div>
+      ${S.hint?`<div class="ev ${e>=0?'pos':'neg'}">每押 100，平均${e>=0?'賺':'虧'} ${Math.abs(Math.round(e*100))}</div><div class="ev ${de>=0?'pos':'neg'}">加倍：${de>=0?'划算':'不划算'}（每押 100 ${de>=0?'多賺':'多虧'} ${Math.abs(Math.round(de*100))}）</div>`:''}
+      <div class="lbl">${b?`你押 ${b}，中了拿回 ${Math.round(b*S.odds[s]*(S.dbl[s]?2:1))}`:'還沒押'}</div>
+      <div class="stake"><button data-a="m" aria-label="${s} 號地少押一點" ${busy||!b?'disabled':''}>−</button><span>${b}</span><button data-a="p" aria-label="${s} 號地多押一點" ${busy?'disabled':''}>＋</button></div>
+      <button class="dbl" data-a="d" aria-pressed="${!!S.dbl[s]}" ${busy||!b?'disabled':''}>${S.dbl[s]?'✓ 獎金已加倍':'獎金加倍'}${b?`（再付 ${Math.ceil(b*S.dblRate)}）`:''}</button>
+    </div>`;}).join('');
+
+  for(const b of $('chipSeg').querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.c===S.chip);
+  const miss=1-a.hit;
+  $('insBox').checked=S.ins;$('insBox').disabled=busy;
+  const ie=miss*REFUND-S.insRate;
+  $('insText').innerHTML=`<b>安慰獎保險</b>：${c.stake?`先付 ${Math.ceil(c.stake*S.insRate)} 保費。萬一骰到你<b>沒買</b>的地，退你 ${c.refund}（押注的一半）。`:`先付押注的 ${Math.round(S.insRate*100)}% 當保費，萬一骰到你沒買的地，退你押注的一半。`}${S.hint&&c.stake?`<br><span class="mute">骰到沒買的地：36 次裡約 ${Math.round(miss*36)} 次。</span><span class="${ie>=0?'pos':'neg'}">這回合買保險${ie>=0?'划算':'不划算'}（每押 100 ${ie>=0?'多賺':'多虧'} ${Math.abs(Math.round(ie*100))}）</span>`:''}`;
+  $('hintBtn').setAttribute('aria-pressed',S.hint);
+  $('hintBtn').textContent=S.hint?'關掉划不划算提示':'幫我算划不划算';
+  $('clearBtn').disabled=busy||!c.stake;
+  $('repeatBtn').disabled=busy||!S.prev;
+  const now=busy?0:c.stake?4:2;
+  [...$('steps').children].forEach((li,k)=>{li.className=k+1===now?'now':(now&&k+1<now&&k!==2)?'done':'';});
+  const go=$('goBtn');
+  if(S.phase==='result'){go.textContent=S.round>=ROUNDS||S.chips<=0?'看結算':'下一回合（價格會重新變動）';go.disabled=false;}
+  else{go.textContent=c.total?`擲骰子（這回合付 ${c.total}）`:'先在地上按 ＋ 押注';go.disabled=S.phase==='rolling'||!c.stake||c.total>S.chips;}
+
+  $('sChips').textContent=S.chips;
+  $('sRound').textContent=`${Math.min(S.round,ROUNDS)}/${ROUNDS}`;
+  const real=S.chips-START;
+  $('sEv').textContent=sign(Math.round(S.evSum));
+  $('sReal').textContent=sign(real);
+
+  $('ana').innerHTML=[
+    ['押注',c.stake],['加倍費',c.fee],['保險費',c.prem],['這回合總共付',`${c.total}${c.total>S.chips?' <span class="neg">（籌碼不夠）</span>':''}`],
+    ['有中的機會',c.stake?`36 次裡約 ${r1(a.hit*36)} 次`:'—'],
+    ['平均會賺（期望值）',`<span class="big ${a.ev>=0?'pos':'neg'}">${sign(Math.round(a.ev))}</span>`],
+    ['輸贏起伏（越大越像樂透）',Math.round(a.sd)],
+  ].map(([k,v])=>`<span>${k}</span><b>${v}</b>`).join('');
+
+  const tot={};let N=0;for(const s of SUMS){tot[s]=(S.hist[s]||0)+(S.sim[s]||0);N+=tot[s];}
+  const top=Math.max(6/36,...SUMS.map(s=>N?tot[s]/N:0))*1.1;
+  $('chart').innerHTML=SUMS.map(s=>{const f=N?tot[s]/N:0;return `<div class="col" title="X=${s}：理論 ${pct(P(s))}，實驗 ${pct(f)}"><div class="bar ${bet(s)?'mine':''}" style="height:${f/top*100}%"></div><div class="th" style="bottom:${P(s)/top*100}%"></div></div>`;}).join('');
+  $('axis').innerHTML=SUMS.map(s=>`<span>${s}</span>`).join('');
+  $('simN').textContent=N?`已經擲了 ${N} 次。7 真的出現 ${pct(tot[7]/N)}，照算的應該是 16.7%（36 次中 6 次）。擲越多次，藍柱會越貼近紅線。`:'還沒擲過。按下面的按鈕一口氣擲很多次，看看藍柱會不會長成紅線的形狀。';
+
+  $('log').innerHTML=S.log.length?S.log.slice().reverse().map(l=>`<li><span>第${l.r}回</span><b>X=${l.x}</b><span class="mute">理論 ${sign(Math.round(l.ev))}</span><b class="${l.net>=0?'pos':'neg'}">${sign(l.net)}</b></li>`).join(''):'<li><span class="mute" style="grid-column:1/-1">尚無紀錄</span></li>';
+
+  if(S.phase!=='rolling'){dieHTML($('d1'),S.last?.d1);dieHTML($('d2'),S.last?.d2);$('eq').textContent=S.last?'='+S.last.sum:'?';}
+  $('msg').innerHTML=S.msg||(c.stake?'準備好就按「擲骰子」。':'在想買的地按 ＋ 押注，可以買好幾塊。');
+  renderTut();
+  $('over').classList.toggle('show',S.phase==='over');
+  if(S.phase==='over')overText();
+}
+
+function overText(){
+  const real=S.chips-START,luck=real-S.evSum;
+  $('ovScore').textContent=S.chips;
+  $('ovTitle').textContent=S.chips<=0?'破產了！':S.chips>=1500?'地產大亨！':S.chips>=START?'小有收穫':'遊戲結束';
+  const wd=v=>`${v>=0?'賺':'虧'} ${Math.abs(Math.round(v))}`;
+  $('ovText').innerHTML=`${S.log.length} 回合下來，照你的選擇，<b>理論上平均應該${wd(S.evSum)}</b>；<b>實際上你${wd(real)}</b>。<br>中間差的 ${Math.abs(Math.round(luck))}，就是運氣${luck>=0?'好':'差'}。常選「划算」的地，玩越久越容易贏。`;
+}
+
+function roll(){
+  const a=analysis(),c=a.c;
+  if(!c.stake||c.total>S.chips)return;
+  S.phase='rolling';render();
+  const d1=die(),d2=die(),x=d1+d2;
+  const finish=()=>{
+    const pay=payout(x,c),net=pay-c.total;
+    S.chips+=net;S.evSum+=a.ev;
+    S.hist[x]=(S.hist[x]||0)+1;
+    S.log.push({r:S.round,x,net,ev:a.ev});
+    S.last={d1,d2,sum:x};
+    S.prev={bets:{...S.bets},dbl:{...S.dbl},ins:S.ins};
+    const parts=[];
+    if(bet(x))parts.push(`你有押這塊地，${S.dbl[x]?'而且加倍了，':''}拿回 ${Math.round(bet(x)*S.odds[x]*(S.dbl[x]?2:1))}！`);
+    else if(S.ins)parts.push(`你沒買這塊地，還好有保險，退你 ${c.refund}。`);
+    else parts.push('你沒買這塊地。');
+    S.msg=`骰出 ${d1} 和 ${d2}，加起來是 <b>${x}</b>（${NAMES[x]}）。${parts.join('')}這回合付了 ${c.total}、拿回 ${pay}，所以<b class="${net>=0?'pos':'neg'}">${net>=0?'淨賺':'淨虧'} ${Math.abs(net)}</b>。`;
+    S.phase='result';render();
+  };
+  if(reduce){finish();return;}
+  let t=0;const id=setInterval(()=>{dieHTML($('d1'),die());dieHTML($('d2'),die());$('eq').textContent='…';if(++t>9){clearInterval(id);finish();}},70);
+}
+
+function next(){
+  if(S.round>=ROUNDS||S.chips<=0){S.phase='over';render();return;}
+  S.round++;S.bets={};S.dbl={};S.ins=false;S.phase='bet';S.msg='';market();render();
+}
+
+$('board').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b||S.phase!=='bet')return;
+  const s=+b.closest('.plot').dataset.s,a=b.dataset.a;
+  if(a==='p'){S.bets[s]=bet(s)+S.chip;if(costs().total>S.chips){S.bets[s]-=S.chip;S.msg='籌碼不夠了。';}else S.msg='';}
+  if(a==='m')S.bets[s]=Math.max(0,bet(s)-S.chip);
+  if(a==='d')S.dbl[s]=!S.dbl[s];
+  render();
+});
+$('chipSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.chip=+b.dataset.c;render();}});
+$('insBox').addEventListener('change',e=>{S.ins=e.target.checked;render();});
+$('clearBtn').addEventListener('click',()=>{S.bets={};S.dbl={};S.ins=false;S.msg='';render();});
+$('repeatBtn').addEventListener('click',()=>{if(!S.prev)return;S.bets={...S.prev.bets};S.dbl={...S.prev.dbl};S.ins=S.prev.ins;S.msg=costs().total>S.chips?'籌碼不足以沿用上回合，請減少下注。':'已沿用上回合的下注（注意賠率已變動）。';render();});
+$('hintBtn').addEventListener('click',()=>{S.hint=!S.hint;render();});
+$('goBtn').addEventListener('click',()=>S.phase==='result'?next():roll());
+$('ovBtn').addEventListener('click',()=>{const keepSim=S.sim;fresh();S.sim=keepSim;S.tut=null;render();});
+document.querySelector('.side').addEventListener('click',e=>{
+  const b=e.target.closest('[data-sim]');
+  if(b){for(let i=+b.dataset.sim;i--;){const x=die()+die();S.sim[x]=(S.sim[x]||0)+1;}render();}
+  if(e.target.id==='simClr'){S.sim={};S.hist={};render();}
+});
+
+function renderTut(){
+  const on=S.tut!=null;$('tut').classList.toggle('show',on&&S.phase!=='over');
+  if(!on)return;const k=S.tut,[h,b,eg]=TUT[k];
+  $('tutH').textContent=h;
+  $('tutB').innerHTML=`<p>${b}</p><div class="pic">${eg}</div>`;
+  $('tutDots').innerHTML=TUT.map((_,i)=>`<i class="${i===k?'on':''}"></i>`).join('');
+  $('tutPrev').textContent=k?'上一步':'跳過';
+  $('tutNext').textContent=k===TUT.length-1?'開始玩':'下一步';
+}
+$('learn').innerHTML=TUT.slice(0,5).map(([h,b,eg])=>`<div><h3>${h}</h3><p>${b}<span class="eg">${eg}</span></p></div>`).join('');
+$('helpBtn').addEventListener('click',()=>{S.tut=0;render();$('tutNext').focus();});
+$('tutPrev').addEventListener('click',()=>{S.tut=S.tut?S.tut-1:null;render();});
+$('tutNext').addEventListener('click',()=>{S.tut=S.tut<TUT.length-1?S.tut+1:null;render();});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&S.tut!=null){S.tut=null;render();}});
+
+window.claude?.hot?.snapshot(()=>S.phase==='rolling'?{...S,phase:'bet'}:S);
+const start=d=>{if(d&&d.odds&&d.phase){S=d;}else{fresh();let seen=false;try{seen=localStorage.getItem('dice-tut')==='1';localStorage.setItem('dice-tut','1');}catch(e){}S.tut=seen?null:0;}render();};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>

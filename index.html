@@ -3,410 +3,592 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>骰子大富翁：土地競標</title>
-<meta name="claude:search" content="一款學習離散機率的骰子小遊戲：每回合擲兩顆骰子，點數和 2 到 12 對應 11 塊地。玩家用籌碼買地、花費用把某塊地的收益加倍、或購買保險，並即時看到期望值、標準差與三角形機率分布。類似大富翁與賭桌押注的機率教學遊戲，附步驟式新手教學、白話的划不划算提示與大數法則模擬實驗。">
+<title>逢甲夜市機率小遊戲</title>
+<meta name="claude:search" content="以台中逢甲夜市街景為背景的機率小遊戲：在插畫的文華路夜市街上逛三個攤位——彈珠台、套圈圈、十八啦骰子比大小，用遊戲券換點數再兌換布偶獎品。每個攤位都有「老闆的祕密」用白話解釋二項分布、幾何機率與排列組合，適合國中生學機率的夜市遊戲。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#1f45c9,#14298a);
---card:light-dark(#ffffff,#1d3399);
---card2:light-dark(#eef2ff,#24409f);
---ink:light-dark(#14193a,#f3f5ff);
---mute:light-dark(#5a6283,#b9c3ee);
---on:#ffffff;
---sun:#ffc531;
---sunk:#2a1f00;
---hot:#ff5a4e;
---good:light-dark(#0f7a43,#7ef0b0);
---line:light-dark(#d6dcf3,#3653b8);
-}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;
+--bg:#24091a;--sky:#1a0614;--card:#3a1029;--card2:#4c1837;--line:#6a2a4e;
+--ink:#fff3e6;--mute:#e3bfcf;--red:#e8382f;--mint:#3fe0c5;--pink:#ff7aa8;--lamp:#ffe7b3;--dark:#24091a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--on);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
-button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 14px}
-button:focus-visible,label:focus-within{outline:3px solid var(--sun);outline-offset:2px}
-button:disabled{opacity:.45;cursor:not-allowed}
-.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
-header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
-h1{font:900 clamp(30px,5vw,48px)/1.05 "Noto Sans TC",sans-serif;margin:0}
-.sub{margin:6px 0 0;color:#dbe3ff;max-width:60ch}
-.stats{display:flex;gap:10px;flex-wrap:wrap}
-.stat{background:rgba(255,255,255,.12);border-radius:14px;padding:8px 14px;min-width:96px}
-.stat small{display:block;color:#dbe3ff;font-size:13px}
-.stat b{font:800 26px/1.1 "Baloo 2",sans-serif}
-.stat.chips b{color:var(--sun)}
-.grid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:1000px){.grid{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}}
-.board{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
-.plot{background:var(--card);color:var(--ink);border-radius:16px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;border:3px solid transparent;transition:transform .15s}
-.plot.own{border-color:var(--sun)}
-.plot.hit{background:var(--sun);color:var(--sunk);transform:translateY(-4px)}
-.plot.hit .mute,.plot.hit .ev{color:var(--sunk)}
-.top{display:flex;align-items:baseline;gap:8px}
-.num{font:800 38px/1 "Baloo 2",sans-serif}
-.nm{font-weight:700;font-size:15px}
-.mute{color:var(--mute);font-size:13px}
-.ways{display:flex;gap:3px}
-.ways i{flex:1;height:8px;border-radius:3px;background:var(--line)}
-.ways i.f{background:var(--bg)}
-.plot.hit .ways i.f{background:var(--sunk)}
-.odds{font-weight:700}.odds .mute{white-space:nowrap}
-.odds b{font:800 20px "Baloo 2",sans-serif}
-.ev{font-size:13px;font-weight:500}
-.ev.pos{color:var(--good)}.ev.neg{color:var(--hot)}
-.stake{display:flex;align-items:center;gap:6px;margin-top:4px}
-.stake button{background:var(--card2);color:var(--ink);font-weight:900;font-size:20px;padding:0;width:44px}
-.stake span{flex:1;text-align:center;font:800 20px "Baloo 2",sans-serif}
-.dbl{background:var(--card2);color:var(--ink);font-size:13px;font-weight:700;min-height:40px;padding:0 8px}
-.dbl[aria-pressed=true]{background:var(--hot);color:#fff}
-.tray{margin-top:18px;background:var(--card);color:var(--ink);border-radius:20px;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:700px){.tray{grid-template-columns:auto minmax(0,1fr)}}
-.dice{display:flex;gap:14px;align-items:center;justify-content:center}
-.die{width:84px;height:84px;background:#fff;border-radius:18px;box-shadow:inset 0 -6px 0 #d7dcf0,0 4px 0 rgba(0,0,0,.25);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12px;gap:4px}
-.die i{border-radius:50%}.die i.p{background:#14193a}
-.die.r i.p{background:var(--hot)}
-.eq{font:800 34px "Baloo 2",sans-serif;color:var(--ink);min-width:60px;text-align:center}
-.ctrl{display:flex;flex-direction:column;gap:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.sign{font-family:"LXGW WenKai TC","Noto Sans TC",serif}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:700;background:var(--card2);color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.go{background:var(--red);color:#fff;font-size:18px;min-height:52px;box-shadow:0 4px 0 #8e1c16}
+.go:active{transform:translateY(2px);box-shadow:0 2px 0 #8e1c16}
+.mint{background:var(--mint);color:var(--dark)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.top{position:sticky;top:0;z-index:4;background:rgba(36,9,26,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding-block:8px}
+.brand{font:700 22px "LXGW WenKai TC",serif;color:var(--lamp);text-decoration:none}
+.wallet{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{background:var(--card);border-radius:999px;padding:4px 14px;font-size:14px;display:flex;align-items:center;gap:6px}
+.pill b{font-size:20px}
+.pill.t b{color:var(--mint)}.pill.p b{color:var(--pink)}
+.hero{padding-block:22px 10px}
+.hero h1{font-size:clamp(32px,5.5vw,52px);line-height:1.05;margin:0;color:var(--lamp)}
+.hero p{margin:8px 0 0;color:var(--mute);max-width:62ch}
+.scene{display:block;width:100%;height:auto;background:var(--sky)}
+.scene a{cursor:pointer}
+.scene a .tag{transition:transform .2s}
+.scene a:hover .tag,.scene a:focus .tag{transform:translateY(-6px)}
+.booths{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin:18px 0}
+.bc{background:var(--card);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:6px;border-top:6px solid var(--c)}
+.bc h3{margin:0;font-size:26px;color:var(--c)}
+.bc p{margin:0;color:var(--mute);font-size:15px}
+.bc a{margin-top:auto;align-self:flex-start;text-decoration:none;background:var(--c);color:var(--dark);font-weight:900;border-radius:12px;padding:10px 18px}
+.sec{margin:22px 0}
+.sec h2{font-size:28px;margin:0 0 4px;color:var(--lamp)}
+.sec>p{margin:0 0 12px;color:var(--mute)}
+.shelf{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.prize{background:var(--card);border-radius:16px;padding:10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid transparent}
+.prize.own{border-color:var(--mint)}
+.prize svg{width:72px;height:72px}
+.prize b{font-size:16px}
+.prize small{color:var(--mute)}
+.prize button{width:100%;min-height:40px;font-size:14px}
+.prize.own button{background:transparent;color:var(--mint)}
+.booth{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);margin:18px 0}
+@media(min-width:960px){.booth{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+.stage{background:var(--card);border-radius:20px;padding:14px;position:relative}
+.stage canvas{display:block;width:100%}
+.side{display:flex;flex-direction:column;gap:14px}
+.box{background:var(--card);border-radius:20px;padding:16px}
+.box h3{margin:0 0 6px;font-size:22px}
+.box p{margin:6px 0}
+.how{font-size:15px;color:var(--mute)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.seg button{background:var(--card2);color:var(--ink);font-weight:700}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
-.ghost{background:var(--card2);color:var(--ink);font-weight:700}
-.ins{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border-radius:14px;padding:10px 12px;cursor:pointer}
-.ins input{width:22px;height:22px;margin-top:3px;accent-color:var(--bg);flex:none}
-.ins p{margin:0;font-size:14px}
-.go{background:var(--sun);color:var(--sunk);font-weight:900;font-size:20px;min-height:56px;box-shadow:0 4px 0 #c48f00}
-.go:active{transform:translateY(2px);box-shadow:0 2px 0 #c48f00}
-.msg{font-size:15px;margin:0;min-height:1.5em}
-.msg b{font-family:"Baloo 2",sans-serif;font-size:18px}
-.side{display:flex;flex-direction:column;gap:18px}
-.panel{background:var(--card);color:var(--ink);border-radius:20px;padding:16px}
-.panel h2{font:900 20px/1.2 "Noto Sans TC",sans-serif;margin:0 0 10px}
-.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:15px}
-.kv b{font:800 18px "Baloo 2",sans-serif;text-align:end}
-.kv .big{font-size:24px}
-.pos{color:var(--good)}.neg{color:var(--hot)}
-.chart{display:flex;gap:4px;align-items:flex-end;height:150px;border-bottom:2px solid var(--line);margin-top:8px}
-.col{flex:1;height:100%;position:relative;display:flex;align-items:flex-end}
-.col .bar{width:100%;background:var(--bg);border-radius:5px 5px 0 0;opacity:.85}
-.col .bar.mine{background:var(--sun);opacity:1}
-.col .th{position:absolute;left:-2px;right:-2px;height:3px;background:var(--hot);border-radius:2px}
-.axis{display:flex;gap:4px;font:700 13px "Baloo 2",sans-serif;color:var(--mute)}
-.axis span{flex:1;text-align:center}
-.legend{font-size:13px;color:var(--mute);margin:8px 0 0}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
-.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:220px;overflow:auto}
-.log li{display:grid;grid-template-columns:3.2em 3.4em minmax(0,1fr) auto;gap:6px;padding:5px 0;border-bottom:1px solid var(--line)}
-.log li b{font-family:"Baloo 2",sans-serif}
-.learn{margin-top:22px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.learn div{background:rgba(255,255,255,.1);border-radius:16px;padding:14px 16px}
-.learn h3{margin:0 0 6px;font-size:17px;color:var(--sun)}
-.learn p{margin:0;font-size:15px;color:#e6ebff}
-.over{position:fixed;inset:0;background:rgba(10,15,50,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.seg button[aria-pressed=true]{background:var(--lamp);color:var(--dark)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:15px}
+.kv b{text-align:end}
+details.secret{background:var(--card2);border-radius:16px;padding:12px 14px}
+details.secret summary{cursor:pointer;font-weight:900;color:var(--lamp);min-height:28px}
+details.secret p{font-size:15px}
+.big{font-size:20px;font-weight:900}
+.msg{min-height:1.6em;font-size:16px}
+.win{color:var(--mint)}.lose{color:var(--pink)}
+.meter{position:relative;height:34px;background:var(--card2);border-radius:10px;overflow:hidden;margin:10px 0}
+.meter .zone{position:absolute;top:0;bottom:0;background:var(--mint)}
+.meter .mk{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:var(--lamp);box-shadow:0 0 0 2px var(--dark)}
+.rings{display:flex;gap:6px;align-items:center;min-height:30px}
+.rings i{width:24px;height:24px;border:5px solid var(--pink);border-radius:50%}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:3.5em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:14px}
+.bar div{height:14px;background:var(--card2);border-radius:7px;position:relative;overflow:hidden}
+.bar div span{position:absolute;inset:0 auto 0 0;background:var(--mint);border-radius:7px}
+.bar em{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--red);font-style:normal}
+.bowl{display:grid;gap:10px}
+.hand{background:var(--card2);border-radius:16px;padding:10px 12px}
+.hand .who{font-size:14px;color:var(--mute);display:flex;justify-content:space-between;gap:8px}
+.hand .who b{color:var(--ink);font-size:18px}
+.dice{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap}
+.die{width:56px;height:56px;background:#fff;border-radius:12px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:8px;gap:2px;box-shadow:inset 0 -4px 0 #d9c9cf}
+.die i{border-radius:50%}.die i.p{background:#24091a}.die.pair{box-shadow:inset 0 -4px 0 #d9c9cf,0 0 0 3px var(--mint)}
+.die.one i.p:only-child,.die i.r{background:var(--red)}
+.dist{display:flex;gap:3px;align-items:flex-end;height:110px;border-bottom:2px solid var(--line)}
+.dist div{flex:1;background:var(--mint);border-radius:4px 4px 0 0;opacity:.75}
+.dist div.hi{background:var(--red);opacity:1}
+.axis{display:flex;gap:3px;font-size:12px;color:var(--mute)}
+.axis span{flex:1;text-align:center;white-space:nowrap}
+.float{position:absolute;font-weight:900;color:var(--lamp);pointer-events:none;animation:up 1s forwards;font-size:18px}
+@keyframes up{to{transform:translateY(-40px);opacity:0}}
+.over{position:fixed;inset:0;background:rgba(15,3,10,.78);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
 .over.show{display:flex}
-.over .panel{max-width:440px;width:100%;text-align:center}
-.over h2{font-size:28px}
-.over .score{font:800 56px/1 "Baloo 2",sans-serif;color:var(--bg);margin:8px 0}
-.help{background:var(--sun);color:var(--sunk);font-weight:900;font-size:17px;align-self:center}
-.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;counter-reset:s}
-.steps li{counter-increment:s;background:var(--card2);border-radius:12px;padding:6px 10px 6px 40px;font-size:14px;position:relative;color:var(--mute)}
-.steps li::before{content:counter(s);position:absolute;left:8px;top:50%;translate:0 -50%;width:24px;height:24px;border-radius:50%;background:var(--line);color:var(--ink);font:800 15px/24px "Baloo 2",sans-serif;text-align:center}
-.steps li.now{background:var(--ink);color:var(--card);font-weight:700}
-.steps li.now::before{background:var(--sun);color:var(--sunk)}
-.steps li.done::before{content:"✓";background:var(--good);color:#fff}
-.lbl{font-size:13px;color:var(--mute)}
-.note{font-size:13px;color:var(--mute);margin:10px 0 0}
-.tut{max-width:520px!important;text-align:start!important}
-.tut .pic{background:var(--card2);border-radius:14px;padding:12px 14px;margin:10px 0;font-size:15px}
-.tut p{margin:8px 0}
-.tut .dots{display:flex;gap:6px;justify-content:center;margin:10px 0}
-.tut .dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
-.tut .dots i.on{background:var(--bg)}
-.tut .nav{display:flex;gap:8px}
-.tut .nav button{flex:1}
-.learn .eg{display:block;margin-top:8px;color:#fff;font-weight:500}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.over .box{max-width:480px;width:100%}
+.over h2{font-size:32px;margin:0;color:var(--lamp)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:end}
+td:first-child,th:first-child{text-align:start}
+footer{color:var(--mute);font-size:13px;padding:20px 0 40px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>骰子大富翁：土地競標</h1>
-      <p class="sub">你是地產商。每回合擲兩顆骰子，加起來是幾，那塊地就收租。7 號地常中但給得少，2 號地很難中但給得多——哪個比較划算？</p>
-    </div>
-    <div class="stats">
-      <div class="stat chips"><small>籌碼</small><b id="sChips">1000</b></div>
-      <div class="stat"><small>回合</small><b id="sRound">1/15</b></div>
-      <div class="stat"><small>理論上平均該賺</small><b id="sEv">0</b></div>
-      <div class="stat"><small>實際賺了</small><b id="sReal">0</b></div>
-      <button class="help" id="helpBtn">怎麼玩？</button>
-    </div>
-  </header>
-
-  <div class="grid">
-    <main>
-      <div class="board" id="board"></div>
-      <section class="tray">
-        <div class="dice">
-          <div class="die" id="d1"></div>
-          <div class="die r" id="d2"></div>
-          <div class="eq" id="eq">?</div>
-        </div>
-        <div class="ctrl">
-          <ol class="steps" id="steps">
-            <li>選每次放幾個籌碼</li><li>在想買的地按 ＋</li><li>想要可加倍或買保險</li><li>按「擲骰子」</li>
-          </ol>
-          <div class="row seg" id="chipSeg">
-            <span class="lbl">每按一次 ＋ 放</span>
-            <button data-c="10">10</button><button data-c="50">50</button><button data-c="100">100</button>
-          </div>
-          <label class="ins" for="insBox">
-            <input type="checkbox" id="insBox">
-            <p id="insText"></p>
-          </label>
-          <div class="row">
-            <button class="ghost" id="clearBtn">清空下注</button>
-            <button class="ghost" id="repeatBtn">沿用上回合</button>
-            <button class="ghost" id="hintBtn" aria-pressed="false">幫我算划不划算</button>
-          </div>
-          <button class="go" id="goBtn">擲骰子</button>
-          <p class="msg" id="msg"></p>
-        </div>
-      </section>
-    </main>
-
-    <aside class="side">
-      <section class="panel">
-        <h2>這回合幫你算好了</h2>
-        <div class="kv" id="ana"></div>
-        <p class="note">「平均」是玩很多很多次的平均，不是保證。這一回合還是可能大賺，也可能全輸。</p>
-      </section>
-      <section class="panel">
-        <h2>哪個點數最常出現？</h2>
-        <div class="chart" id="chart"></div>
-        <div class="axis" id="axis"></div>
-        <p class="legend"><i style="background:var(--hot)"></i>紅線：照算的應該出現多少 &nbsp;<i style="background:var(--bg)"></i>藍柱：真的擲出來多少 &nbsp;<i style="background:var(--sun)"></i>黃柱：你買的地</p>
-        <p class="legend" id="simN"></p>
-        <div class="row" style="margin-top:8px">
-          <button class="ghost" data-sim="100">一口氣擲 100 次</button>
-          <button class="ghost" data-sim="1000">一口氣擲 1000 次</button>
-          <button class="ghost" id="simClr">清除</button>
-        </div>
-      </section>
-      <section class="panel">
-        <h2>戰績</h2>
-        <ul class="log" id="log"></ul>
-      </section>
-    </aside>
+<div class="top"><div class="wrap">
+  <a class="brand" href="#street">逢甲夜市・機率攤</a>
+  <div class="wallet">
+    <span class="pill t">遊戲券 <b id="wT">100</b></span>
+    <span class="pill p">獎品點數 <b id="wP">0</b></span>
+    <a href="#street" id="backBtn" hidden><button>回到街上</button></a>
   </div>
-
-  <section class="learn" id="learn"></section>
-</div>
-
-<div class="over" id="tut"><div class="panel tut" role="dialog" aria-labelledby="tutH">
-  <h2 id="tutH"></h2>
-  <div id="tutB"></div>
-  <div class="dots" id="tutDots"></div>
-  <div class="nav"><button class="ghost" id="tutPrev">上一步</button><button class="go" id="tutNext">下一步</button></div>
 </div></div>
 
-<div class="over" id="over"><div class="panel">
-  <h2 id="ovTitle">遊戲結束</h2>
-  <div class="score" id="ovScore">0</div>
-  <p id="ovText"></p>
-  <button class="go" id="ovBtn" style="width:100%">再玩一局</button>
+<div id="vStreet">
+  <div class="wrap hero">
+    <h1>今晚，來逢甲夜市逛三攤</h1>
+    <p>你有 100 張遊戲券。走在文華路上，點街上的攤位去玩：彈珠台、套圈圈、十八啦。贏到的點數拿去換布偶，把獎品架搬空就贏了。每一攤都藏著一個「老闆的祕密」，玩完記得打開看。</p>
+  </div>
+  <svg class="scene" id="scene" viewBox="0 0 1200 560" role="img" aria-label="逢甲夜市文華路街景插畫：兩旁小吃攤與直立招牌，三個遊戲攤位可以點進去玩"></svg>
+  <div class="wrap">
+    <div class="booths">
+      <div class="bc" style="--c:var(--mint)"><h3>彈珠台</h3><p>放珠子，看它撞釘子一路彈下來。掉到邊邊有大獎，但很難。</p><p>1 券放 1 顆珠子</p><a href="#pinball">去玩彈珠台</a></div>
+      <div class="bc" style="--c:var(--pink)"><h3>套圈圈</h3><p>抓準時機丟圈圈。近的好套、點數少；遠的難套、點數多。</p><p>1 券買 3 個圈</p><a href="#rings">去玩套圈圈</a></div>
+      <div class="bc" style="--c:var(--lamp)"><h3>十八啦</h3><p>擲 4 顆骰子跟老闆比大小。看完老闆的點數，可以加碼或認輸。</p><p>2 券開一局</p><a href="#dice">去玩十八啦</a></div>
+    </div>
+  </div>
+</div>
+
+<div id="vPinball" class="wrap" hidden>
+  <div class="booth">
+    <div class="stage"><canvas id="pbC" aria-label="彈珠台：珠子撞釘子落進底部 11 個格子"></canvas></div>
+    <div class="side">
+      <div class="box">
+        <h3 style="color:var(--mint)">彈珠台</h3>
+        <p class="how">珠子每碰到一根釘子，就隨機往左或往右彈。最後掉進哪一格，就拿那格寫的點數。</p>
+        <div class="row" style="margin:10px 0">
+          <button class="go" id="pb1">放 1 顆（1 券）</button>
+          <button class="mint" id="pb10">放 10 顆（10 券）</button>
+        </div>
+        <div class="kv" id="pbStat"></div>
+      </div>
+      <details class="secret" id="pbSecret"><summary>打開老闆的祕密</summary>
+        <p>每根釘子都是一半往左、一半往右，像丟銅板。要掉到最左邊那格，10 次都要往左：½ 連乘 10 次＝<b>1/1024</b>。放 1024 顆珠子，大約只有 1 顆掉到最左邊。</p>
+        <p>正中間那格呢？10 次裡剛好 5 次往右，有 <b>252 種</b>走法，所以 1024 顆裡大約 252 顆會掉在中間。中間多、兩邊少，堆起來像一口鐘——數學上叫「二項分布」。</p>
+        <p>紅線是照算的應該堆多高，放越多顆，珠子就越貼近紅線。平均每顆珠子能拿 <b>3.3 點</b>。</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div id="vRings" class="wrap" hidden>
+  <div class="booth">
+    <div class="stage"><svg id="rgS" viewBox="0 0 600 400" style="width:100%;display:block" aria-label="套圈圈攤位：近中遠三排瓶子"></svg></div>
+    <div class="side">
+      <div class="box">
+        <h3 style="color:var(--pink)">套圈圈</h3>
+        <p class="how">先選要套哪一排。下面的白線會一直左右跑，按「丟！」時白線停在綠色區裡就套中了。</p>
+        <div class="row seg" id="rgRow">
+          <button data-r="near">近排・2 點</button><button data-r="mid">中排・5 點</button><button data-r="far">遠排・15 點</button>
+        </div>
+        <div class="meter" id="rgM"><div class="zone" id="rgZ"></div><div class="mk" id="rgK"></div></div>
+        <div class="row">
+          <div class="rings" id="rgRings"></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="go" id="rgGo">丟！</button>
+          <button id="rgBlind">閉眼亂丟</button>
+          <button class="mint" id="rgBuy">買 3 個圈（1 券）</button>
+        </div>
+        <p class="msg" id="rgMsg"></p>
+      </div>
+      <div class="box">
+        <h3>你的命中率</h3>
+        <div class="bars" id="rgBars"></div>
+        <p class="how" style="font-size:13px">綠色是你實際套中的比例，紅線是閉眼亂丟時的機會（綠區佔整條多少）。</p>
+        <div class="kv" id="rgStat"></div>
+      </div>
+      <details class="secret"><summary>打開老闆的祕密</summary>
+        <p>白線用一樣的速度來回跑，所以亂按的話，停在每個地方的機會都一樣。<b>中的機會＝綠色區佔整條的比例</b>。</p>
+        <p>閉眼亂丟，每個圈平均拿：近排 45% × 2＝<b>0.9 點</b>；中排 22% × 5＝<b>1.1 點</b>；遠排 8% × 15＝<b>1.2 點</b>。最難套的遠排，平均反而最多！</p>
+        <p>可是遠排很容易一直槓龜：連丟 20 個都沒中的機會是 0.92 連乘 20 次，大約 <b>19%</b>，5 個人裡就有 1 個會遇到。平均多，不代表每次都拿得到。</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div id="vDice" class="wrap" hidden>
+  <div class="booth">
+    <div class="stage">
+      <div class="bowl">
+        <div class="hand"><div class="who"><span>老闆</span><b id="dkS">—</b></div><div class="dice" id="dkD"></div></div>
+        <div class="hand"><div class="who"><span>你</span><b id="dpS">—</b></div><div class="dice" id="dpD"></div></div>
+      </div>
+      <p class="msg" id="dMsg" style="margin:12px 0 0"></p>
+      <div class="row" style="margin-top:10px" id="dBtns"></div>
+    </div>
+    <div class="side">
+      <div class="box">
+        <h3 style="color:var(--lamp)">十八啦怎麼算？</h3>
+        <p class="how">擲 4 顆骰子，要有<b>兩顆一樣</b>才算數。把那一對拿掉，剩下兩顆加起來就是點數。</p>
+        <p class="how">剩下 6＋6＝12 點最大，叫「<b>十八</b>」；剩下 1＋2＝3 點最小，叫「<b>逼機</b>」。4 顆全部一樣叫「<b>一色</b>」，比十八還大。沒有一對就重擲。</p>
+        <p class="how">2 券開一局，老闆先擲。看完老闆的點數，你可以加碼（再 2 券）、照擲，或認輸退 1 券。贏了每券換 6 點，平手退券。</p>
+        <div class="kv" id="dStat"></div>
+      </div>
+      <div class="box">
+        <h3>哪個點數最常出現？</h3>
+        <div class="dist" id="dDist"></div>
+        <div class="axis" id="dAxis"></div>
+      </div>
+      <details class="secret"><summary>打開老闆的祕密</summary><div id="dSecret"></div></details>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="sec">
+    <h2>獎品架</h2>
+    <p>用獎品點數換布偶。五隻都換到，你就是今晚的夜市王。</p>
+    <div class="shelf" id="shelf"></div>
+  </section>
+  <footer>街景為逢甲夜市文華路一帶的插畫重現，攤位、招牌與獎品皆為遊戲虛構。</footer>
+</div>
+
+<div class="over" id="over"><div class="box">
+  <h2 id="ovH"></h2>
+  <p id="ovP"></p>
+  <table><thead><tr><th>攤位</th><th>花了幾券</th><th>拿到幾點</th><th>每券平均</th></tr></thead><tbody id="ovT"></tbody></table>
+  <p id="ovL" class="how"></p>
+  <button class="go" id="ovBtn" style="width:100%">再逛一次夜市</button>
 </div></div>
 
 <script>
 {
-const NAMES={2:'火山島',3:'沙漠綠洲',4:'漁港',5:'果園',6:'老街',7:'市中心',8:'車站前',9:'大學城',10:'科學園區',11:'海景山丘',12:'月球基地'};
-const SUMS=[2,3,4,5,6,7,8,9,10,11,12];
-const TUT=[
- ['這是什麼遊戲？','地圖上有 11 塊地，編號 2 到 12。每回合擲兩顆骰子，<b>兩個點數加起來是幾，那塊地就收租</b>：有押在那塊地上的人就拿錢，押在別塊地的錢就沒了。','例：骰出 3 和 4 → 加起來 7 → 押在 7 號「市中心」的人拿錢。'],
- ['為什麼 7 最常出現？','兩顆骰子一共有 6 × 6 ＝ 36 種丟法。加起來是 7 的有 6 種（1+6、2+5、3+4、4+3、5+2、6+1），加起來是 2 的只有 1 種（1+1）。所以<b>丟 36 次，7 大約出現 6 次，2 大約只出現 1 次</b>。','每塊地上的藍色小格子，就是「36 種丟法裡有幾種會中」。中間格子多，兩邊格子少，排起來像三角形。'],
- ['中了能拿回多少？','每塊地寫著「押 1 拿回多少」。7 號地很常中，所以給得少（大約 6）；2 號地很難中，所以給得多（大約 36）。<b>容易中＝給得少，難中＝給得多。</b>','例：在 7 號地押 10，拿回寫 6 → 骰出 7 拿回 60；骰到別的數字，這 10 就沒了。'],
- ['怎麼知道划不划算？','想像同一塊地押 36 次、每次押 1，一共付 36。7 號地大約會中 6 次。如果每次拿回 6.5，一共拿回 39 → <b>比付出去的多，長期是賺的</b>。如果每次只拿回 5.5，一共 33 → 長期是虧的。','每回合價格都會變。按「幫我算划不划算」，每塊地會顯示「每押 100 平均賺或虧多少」。綠色＝划算，紅色＝不划算。'],
- ['加倍和保險是什麼？','<b>獎金加倍</b>：多付一點錢，如果骰到這塊地就拿雙倍。<br><b>安慰獎保險</b>：先付一筆保費，萬一骰到你沒買的地，退你一半押注。','兩個都是「先花錢換好處」，不一定划算，要看那回合的價格。打開「幫我算划不划算」就會告訴你。'],
- ['開始玩吧！','① 選每按一次放幾個籌碼　② 在想買的地按 ＋（可以買好幾塊）　③ 想要的話按加倍或勾保險　④ 按「擲骰子」','你有 1000 個籌碼、15 回合，最後籌碼越多越好。記得：平均划算不代表每次都贏，玩越多次才越準。'],
-];
-const ways=s=>6-Math.abs(s-7);
-const P=s=>ways(s)/36;
-const START=1000,ROUNDS=15,REFUND=0.5;
-const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const $=id=>document.getElementById(id);
-const r1=x=>Math.round(x*10)/10;
-const sign=x=>(x>0?'+':'')+(Math.round(x*100)/100);
-const pct=x=>(x*100).toFixed(1)+'%';
-const die=()=>1+Math.floor(Math.random()*6);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-
+const NS='http://www.w3.org/2000/svg';
+const PRIZES=[
+  {id:'chick',name:'小雞',cost:20,c:'#ffd84a'},
+  {id:'bunny',name:'兔兔',cost:40,c:'#ff9ec4'},
+  {id:'bear',name:'熊熊',cost:60,c:'#c98a55'},
+  {id:'ele',name:'大象',cost:80,c:'#a9bdd1'},
+  {id:'big',name:'巨無霸熊',cost:120,c:'#e8382f'}];
+const BOOTHS={pinball:'彈珠台',rings:'套圈圈',dice:'十八啦'};
 let S;
-function market(){
-  const odds={};
-  for(const s of SUMS) odds[s]=r1(36/ways(s)*(0.82+Math.random()*0.3));
-  S.odds=odds;
-  S.dblRate=Math.round((0.7+Math.random()*0.6)*20)/20;
-  S.insRate=Math.round((0.3+Math.random()*0.2)*100)/100;
-}
 function fresh(){
-  S={chips:START,round:1,bets:{},dbl:{},ins:false,phase:'bet',last:null,prev:null,hist:{},sim:{},log:[],evSum:0,chip:50,hint:false};
-  market();
-}
-const bet=s=>S.bets[s]||0;
-function costs(){
-  let stake=0,fee=0;
-  for(const s of SUMS){stake+=bet(s);if(S.dbl[s]&&bet(s))fee+=Math.ceil(bet(s)*S.dblRate);}
-  const prem=S.ins&&stake?Math.ceil(stake*S.insRate):0;
-  return {stake,fee,prem,total:stake+fee+prem,refund:Math.floor(stake*REFUND)};
-}
-function payout(x,c){
-  let p=bet(x)*S.odds[x]*(S.dbl[x]?2:1);
-  if(S.ins&&c.stake&&!bet(x))p+=c.refund;
-  return Math.round(p);
-}
-function analysis(){
-  const c=costs();let ev=0,ev2=0,hit=0;
-  for(const x of SUMS){const n=payout(x,c)-c.total;ev+=P(x)*n;ev2+=P(x)*n*n;if(bet(x))hit+=P(x);}
-  return {c,ev,sd:Math.sqrt(Math.max(0,ev2-ev*ev)),hit};
+  S={tickets:100,points:0,owned:[],
+    st:{pinball:{t:0,p:0},rings:{t:0,p:0},dice:{t:0,p:0}},
+    pb:{bins:Array(11).fill(0)},
+    rg:{rings:0,row:'near',rows:{near:[0,0],mid:[0,0],far:[0,0]}},
+    dk:{phase:'idle',bet:0,k:null,p:null,ks:null,ps:null,hist:{}},
+    done:false};
 }
 
-function dieHTML(el,v){el.innerHTML=Array.from({length:9},(_,i)=>`<i class="${v&&PIPS[v].includes(i)?'p':''}"></i>`).join('');}
-
-function render(){
-  const a=analysis(),c=a.c,busy=S.phase!=='bet';
-  const hitSum=S.phase==='result'&&S.last?S.last.sum:0;
-  $('board').innerHTML=SUMS.map(s=>{
-    const w=ways(s),e=P(s)*S.odds[s]-1,b=bet(s),de=P(s)*S.odds[s]-S.dblRate;
-    return `<div class="plot ${b?'own':''} ${hitSum===s?'hit':''}" data-s="${s}">
-      <div class="top"><span class="num">${s}</span><span class="nm">${NAMES[s]}</span></div>
-      <div class="ways" aria-hidden="true">${Array.from({length:6},(_,i)=>`<i class="${i<w?'f':''}"></i>`).join('')}</div>
-      <div class="mute">36 次裡約中 ${w} 次</div>
-      <div class="odds">押 1 拿回 <b>${S.odds[s]}</b></div>
-      <div class="mute">不賺不賠的價：${r1(36/w)}</div>
-      ${S.hint?`<div class="ev ${e>=0?'pos':'neg'}">每押 100，平均${e>=0?'賺':'虧'} ${Math.abs(Math.round(e*100))}</div><div class="ev ${de>=0?'pos':'neg'}">加倍：${de>=0?'划算':'不划算'}（每押 100 ${de>=0?'多賺':'多虧'} ${Math.abs(Math.round(de*100))}）</div>`:''}
-      <div class="lbl">${b?`你押 ${b}，中了拿回 ${Math.round(b*S.odds[s]*(S.dbl[s]?2:1))}`:'還沒押'}</div>
-      <div class="stake"><button data-a="m" aria-label="${s} 號地少押一點" ${busy||!b?'disabled':''}>−</button><span>${b}</span><button data-a="p" aria-label="${s} 號地多押一點" ${busy?'disabled':''}>＋</button></div>
-      <button class="dbl" data-a="d" aria-pressed="${!!S.dbl[s]}" ${busy||!b?'disabled':''}>${S.dbl[s]?'✓ 獎金已加倍':'獎金加倍'}${b?`（再付 ${Math.ceil(b*S.dblRate)}）`:''}</button>
-    </div>`;}).join('');
-
-  for(const b of $('chipSeg').querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.c===S.chip);
-  const miss=1-a.hit;
-  $('insBox').checked=S.ins;$('insBox').disabled=busy;
-  const ie=miss*REFUND-S.insRate;
-  $('insText').innerHTML=`<b>安慰獎保險</b>：${c.stake?`先付 ${Math.ceil(c.stake*S.insRate)} 保費。萬一骰到你<b>沒買</b>的地，退你 ${c.refund}（押注的一半）。`:`先付押注的 ${Math.round(S.insRate*100)}% 當保費，萬一骰到你沒買的地，退你押注的一半。`}${S.hint&&c.stake?`<br><span class="mute">骰到沒買的地：36 次裡約 ${Math.round(miss*36)} 次。</span><span class="${ie>=0?'pos':'neg'}">這回合買保險${ie>=0?'划算':'不划算'}（每押 100 ${ie>=0?'多賺':'多虧'} ${Math.abs(Math.round(ie*100))}）</span>`:''}`;
-  $('hintBtn').setAttribute('aria-pressed',S.hint);
-  $('hintBtn').textContent=S.hint?'關掉划不划算提示':'幫我算划不划算';
-  $('clearBtn').disabled=busy||!c.stake;
-  $('repeatBtn').disabled=busy||!S.prev;
-  const now=busy?0:c.stake?4:2;
-  [...$('steps').children].forEach((li,k)=>{li.className=k+1===now?'now':(now&&k+1<now&&k!==2)?'done':'';});
-  const go=$('goBtn');
-  if(S.phase==='result'){go.textContent=S.round>=ROUNDS||S.chips<=0?'看結算':'下一回合（價格會重新變動）';go.disabled=false;}
-  else{go.textContent=c.total?`擲骰子（這回合付 ${c.total}）`:'先在地上按 ＋ 押注';go.disabled=S.phase==='rolling'||!c.stake||c.total>S.chips;}
-
-  $('sChips').textContent=S.chips;
-  $('sRound').textContent=`${Math.min(S.round,ROUNDS)}/${ROUNDS}`;
-  const real=S.chips-START;
-  $('sEv').textContent=sign(Math.round(S.evSum));
-  $('sReal').textContent=sign(real);
-
-  $('ana').innerHTML=[
-    ['押注',c.stake],['加倍費',c.fee],['保險費',c.prem],['這回合總共付',`${c.total}${c.total>S.chips?' <span class="neg">（籌碼不夠）</span>':''}`],
-    ['有中的機會',c.stake?`36 次裡約 ${r1(a.hit*36)} 次`:'—'],
-    ['平均會賺（期望值）',`<span class="big ${a.ev>=0?'pos':'neg'}">${sign(Math.round(a.ev))}</span>`],
-    ['輸贏起伏（越大越像樂透）',Math.round(a.sd)],
-  ].map(([k,v])=>`<span>${k}</span><b>${v}</b>`).join('');
-
-  const tot={};let N=0;for(const s of SUMS){tot[s]=(S.hist[s]||0)+(S.sim[s]||0);N+=tot[s];}
-  const top=Math.max(6/36,...SUMS.map(s=>N?tot[s]/N:0))*1.1;
-  $('chart').innerHTML=SUMS.map(s=>{const f=N?tot[s]/N:0;return `<div class="col" title="X=${s}：理論 ${pct(P(s))}，實驗 ${pct(f)}"><div class="bar ${bet(s)?'mine':''}" style="height:${f/top*100}%"></div><div class="th" style="bottom:${P(s)/top*100}%"></div></div>`;}).join('');
-  $('axis').innerHTML=SUMS.map(s=>`<span>${s}</span>`).join('');
-  $('simN').textContent=N?`已經擲了 ${N} 次。7 真的出現 ${pct(tot[7]/N)}，照算的應該是 16.7%（36 次中 6 次）。擲越多次，藍柱會越貼近紅線。`:'還沒擲過。按下面的按鈕一口氣擲很多次，看看藍柱會不會長成紅線的形狀。';
-
-  $('log').innerHTML=S.log.length?S.log.slice().reverse().map(l=>`<li><span>第${l.r}回</span><b>X=${l.x}</b><span class="mute">理論 ${sign(Math.round(l.ev))}</span><b class="${l.net>=0?'pos':'neg'}">${sign(l.net)}</b></li>`).join(''):'<li><span class="mute" style="grid-column:1/-1">尚無紀錄</span></li>';
-
-  if(S.phase!=='rolling'){dieHTML($('d1'),S.last?.d1);dieHTML($('d2'),S.last?.d2);$('eq').textContent=S.last?'='+S.last.sum:'?';}
-  $('msg').innerHTML=S.msg||(c.stake?'準備好就按「擲骰子」。':'在想買的地按 ＋ 押注，可以買好幾塊。');
-  renderTut();
-  $('over').classList.toggle('show',S.phase==='over');
-  if(S.phase==='over')overText();
+/* ---------- wallet & shelf ---------- */
+function plush(k,c){
+  const ears={bear:`<circle cx="17" cy="13" r="7" fill="${c}"/><circle cx="47" cy="13" r="7" fill="${c}"/>`,
+    big:`<circle cx="17" cy="13" r="7" fill="${c}"/><circle cx="47" cy="13" r="7" fill="${c}"/>`,
+    bunny:`<ellipse cx="24" cy="9" rx="5" ry="12" fill="${c}"/><ellipse cx="40" cy="9" rx="5" ry="12" fill="${c}"/>`,
+    ele:`<ellipse cx="11" cy="28" rx="10" ry="13" fill="${c}"/><ellipse cx="53" cy="28" rx="10" ry="13" fill="${c}"/>`,
+    chick:`<path d="M30 8 q2 -6 6 -2" stroke="${c}" stroke-width="3" fill="none"/>`}[k];
+  const face=k==='chick'?`<path d="M29 31 l6 0 l-3 5z" fill="#ff8a1e"/>`:k==='ele'?`<path d="M32 30 q0 14 7 16" stroke="${c}" stroke-width="7" fill="none" stroke-linecap="round"/>`:`<ellipse cx="32" cy="33" rx="6" ry="4.5" fill="#fff3e6"/><circle cx="32" cy="31.5" r="1.8" fill="#24091a"/>`;
+  const bow=k==='big'?`<path d="M24 45 l8 4 l8 -4 l0 8 l-8 -4 l-8 4z" fill="#3fe0c5"/>`:'';
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${ears}<ellipse cx="32" cy="53" rx="16" ry="10" fill="${c}"/><circle cx="32" cy="28" r="18" fill="${c}"/><circle cx="25" cy="26" r="2.3" fill="#24091a"/><circle cx="39" cy="26" r="2.3" fill="#24091a"/><circle cx="21" cy="32" r="2.5" fill="#ff7aa8" opacity=".6"/><circle cx="43" cy="32" r="2.5" fill="#ff7aa8" opacity=".6"/>${face}${bow}</svg>`;
+}
+function wallet(){
+  $('wT').textContent=S.tickets;$('wP').textContent=S.points;
+  $('shelf').innerHTML=PRIZES.map(p=>{const own=S.owned.includes(p.id);
+    return `<div class="prize ${own?'own':''}">${plush(p.id,p.c)}<b>${p.name}</b><small>${p.cost} 點</small><button data-buy="${p.id}" ${own||S.points<p.cost?'disabled':''}>${own?'已換到':S.points<p.cost?`還差 ${p.cost-S.points} 點`:'兌換'}</button></div>`;}).join('');
+  checkEnd();
+}
+$('shelf').addEventListener('click',e=>{
+  const b=e.target.closest('[data-buy]');if(!b)return;
+  const p=PRIZES.find(x=>x.id===b.dataset.buy);
+  if(S.points>=p.cost&&!S.owned.includes(p.id)){S.points-=p.cost;S.owned.push(p.id);wallet();}
+});
+function pay(booth,t){S.tickets-=t;S.st[booth].t+=t;}
+function earn(booth,p){S.points+=p;S.st[booth].p+=p;}
+function floatTxt(host,txt,x,y){
+  const f=document.createElement('div');f.className='float';f.textContent=txt;f.style.left=x+'px';f.style.top=y+'px';
+  host.appendChild(f);setTimeout(()=>f.remove(),1000);
 }
 
-function overText(){
-  const real=S.chips-START,luck=real-S.evSum;
-  $('ovScore').textContent=S.chips;
-  $('ovTitle').textContent=S.chips<=0?'破產了！':S.chips>=1500?'地產大亨！':S.chips>=START?'小有收穫':'遊戲結束';
-  const wd=v=>`${v>=0?'賺':'虧'} ${Math.abs(Math.round(v))}`;
-  $('ovText').innerHTML=`${S.log.length} 回合下來，照你的選擇，<b>理論上平均應該${wd(S.evSum)}</b>；<b>實際上你${wd(real)}</b>。<br>中間差的 ${Math.abs(Math.round(luck))}，就是運氣${luck>=0?'好':'差'}。常選「划算」的地，玩越久越容易贏。`;
+/* ---------- street scene ---------- */
+function scene(){
+  let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const signC=['#e8382f','#3fe0c5','#ff7aa8','#ffe7b3','#ffffff'];
+  const words=['雞排','珍奶','臭豆腐','烤玉米','藥燉排骨','牛排','鹽酥雞','服飾','涼麵','冰品','炸物','麻辣','飯糰','鞋子'];
+  let s='';
+  // back buildings
+  let x=-10,wi=0;
+  while(x<1210){
+    const w=90+rnd()*70,h=170+rnd()*170,y=380-h;
+    s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${rnd()>.5?'#3b1530':'#2e0f26'}"/>`;
+    for(let wy=y+16;wy<350;wy+=30)for(let wx=x+10;wx<x+w-18;wx+=24)
+      if(rnd()>.45)s+=`<rect x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="12" height="16" fill="#ffe7b3" opacity="${(.25+rnd()*.6).toFixed(2)}"/>`;
+    if(rnd()>.25){
+      const t=words[wi++%words.length],c=signC[Math.floor(rnd()*signC.length)],sx=x+w-30,sh=t.length*28+14,sy=Math.max(y+8,226-sh);
+      s+=`<rect x="${sx}" y="${sy}" width="34" height="${sh}" rx="4" fill="#1a0614" stroke="${c}" stroke-width="3"/>`;
+      [...t].forEach((ch,i)=>s+=`<text x="${sx+17}" y="${sy+32+i*28}" text-anchor="middle" font-size="22" fill="${c}" class="sign">${ch}</text>`);
+    }
+    x+=w+4;
+  }
+  // street sign
+  s+=`<rect x="1128" y="150" width="8" height="320" fill="#8b8f96"/><rect x="1060" y="150" width="130" height="58" rx="6" fill="#1f6fb2" stroke="#fff" stroke-width="3"/><text x="1125" y="182" text-anchor="middle" font-size="24" font-weight="900" fill="#fff">文華路</text><text x="1125" y="200" text-anchor="middle" font-size="13" fill="#fff">Wenhua Rd.</text>`;
+  // lantern strings
+  for(const [y0,dy] of [[40,40],[95,30]]){
+    s+=`<path d="M0 ${y0} Q300 ${y0+dy} 600 ${y0} T1200 ${y0}" stroke="#6a2a4e" stroke-width="2" fill="none"/>`;
+    for(let lx=30;lx<1200;lx+=60){const t=lx/600%1,ly=y0+dy*Math.sin(Math.PI*t)*.5+4;
+      s+=`<ellipse cx="${lx}" cy="${ly+10}" rx="10" ry="12" fill="${(lx/60|0)%3?'#e8382f':'#ffe7b3'}"/><rect x="${lx-4}" y="${ly-3}" width="8" height="4" fill="#1a0614"/>`;}
+  }
+  // stalls
+  const stalls=[
+    {t:'大腸包小腸',c:'#e8382f'},{t:'彈珠台',c:'#3fe0c5',g:'pinball'},{t:'烤魷魚',c:'#ff7aa8'},
+    {t:'套圈圈',c:'#ff7aa8',g:'rings'},{t:'地瓜球',c:'#ffe7b3'},{t:'十八啦',c:'#ffe7b3',g:'dice'},{t:'炸雞排',c:'#e8382f'}];
+  const sw=1200/stalls.length;
+  stalls.forEach((st,i)=>{
+    const sx=i*sw+6,w=sw-12,g=st.g;let o='';
+    o+=`<rect x="${sx}" y="300" width="${w}" height="170" fill="${g?'#4c1837':'#331026'}"/>`;
+    for(let k=0;k<8;k++)o+=`<path d="M${sx+k*w/8} 282 h${w/8} v18 a${w/16} ${w/16} 0 0 1 -${w/8} 0z" fill="${k%2?'#fff3e6':st.c}"/>`;
+    o+=`<rect x="${sx+8}" y="${g?228:240}" width="${w-16}" height="${g?50:40}" rx="8" fill="#1a0614" stroke="${st.c}" stroke-width="${g?4:2}"/>`;
+    o+=`<text x="${sx+w/2}" y="${g?264:268}" text-anchor="middle" font-size="${g?30:20}" fill="${st.c}" class="sign">${st.t}</text>`;
+    for(let k=0;k<7;k++)o+=`<circle cx="${sx+10+k*(w-20)/6}" cy="316" r="4" fill="#ffe7b3"/>`;
+    if(g==='pinball'){for(let r=0;r<5;r++)for(let j=0;j<=r;j++)o+=`<circle cx="${sx+w/2+(j-r/2)*18}" cy="${340+r*16}" r="3.5" fill="#3fe0c5"/>`;o+=`<circle cx="${sx+w/2+9}" cy="330" r="6" fill="#fff"/>`;}
+    if(g==='rings'){for(let k=0;k<4;k++)o+=`<rect x="${sx+22+k*(w-44)/3-6}" y="350" width="12" height="34" rx="4" fill="#3fe0c5"/><rect x="${sx+22+k*(w-44)/3-3}" y="340" width="6" height="12" fill="#3fe0c5"/>`;o+=`<ellipse cx="${sx+w/2}" cy="346" rx="14" ry="5" fill="none" stroke="#ff7aa8" stroke-width="4"/>`;}
+    if(g==='dice'){[[-30,0],[0,-8],[30,2],[0,26]].forEach(([dx,dy],k)=>o+=`<rect x="${sx+w/2+dx-12}" y="${352+dy}" width="24" height="24" rx="5" fill="#fff" transform="rotate(${k*12-10} ${sx+w/2+dx} ${364+dy})"/><circle cx="${sx+w/2+dx}" cy="${364+dy}" r="3.5" fill="${k%2?'#24091a':'#e8382f'}"/>`);}
+    if(!g){o+=`<rect x="${sx+14}" y="350" width="${w-28}" height="20" rx="6" fill="#5a2140"/>`;for(let k=0;k<3;k++)o+=`<ellipse cx="${sx+30+k*(w-60)/2}" cy="${380}" rx="10" ry="5" fill="#ffffff" opacity=".18"/>`;}
+    o+=`<rect x="${sx}" y="420" width="${w}" height="50" fill="${g?'#5c1c41':'#28091e'}"/>`;
+    if(g)o=`<a href="#${g}" aria-label="去玩${st.t}">${o}<g class="tag"><rect x="${sx+w/2-46}" y="428" width="92" height="34" rx="17" fill="${st.c}"/><text x="${sx+w/2}" y="451" text-anchor="middle" font-size="17" font-weight="900" fill="#24091a">點我玩</text></g></a>`;
+    s+=o;
+  });
+  // ground & crowd
+  s+=`<rect x="0" y="470" width="1200" height="90" fill="#1a0614"/>`;
+  seed=5;
+  for(let k=0;k<34;k++){const cx=rnd()*1200,h=40+rnd()*36,c=rnd()>.5?'#3b1530':'#2a0c20';
+    s+=`<g fill="${c}"><circle cx="${cx.toFixed(0)}" cy="${(560-h-14).toFixed(0)}" r="12"/><rect x="${(cx-15).toFixed(0)}" y="${(560-h).toFixed(0)}" width="30" height="${h.toFixed(0)}" rx="12"/></g>`;}
+  // scooter
+  s+=`<g transform="translate(60 500)"><circle cx="0" cy="40" r="14" fill="#111"/><circle cx="70" cy="40" r="14" fill="#111"/><path d="M-6 30 h60 l18 -26 h12 l-8 26 v10 h-90z" fill="#e3bfcf"/></g>`;
+  $('scene').innerHTML=s;
 }
 
-function roll(){
-  const a=analysis(),c=a.c;
-  if(!c.stake||c.total>S.chips)return;
-  S.phase='rolling';render();
-  const d1=die(),d2=die(),x=d1+d2;
-  const finish=()=>{
-    const pay=payout(x,c),net=pay-c.total;
-    S.chips+=net;S.evSum+=a.ev;
-    S.hist[x]=(S.hist[x]||0)+1;
-    S.log.push({r:S.round,x,net,ev:a.ev});
-    S.last={d1,d2,sum:x};
-    S.prev={bets:{...S.bets},dbl:{...S.dbl},ins:S.ins};
-    const parts=[];
-    if(bet(x))parts.push(`你有押這塊地，${S.dbl[x]?'而且加倍了，':''}拿回 ${Math.round(bet(x)*S.odds[x]*(S.dbl[x]?2:1))}！`);
-    else if(S.ins)parts.push(`你沒買這塊地，還好有保險，退你 ${c.refund}。`);
-    else parts.push('你沒買這塊地。');
-    S.msg=`骰出 ${d1} 和 ${d2}，加起來是 <b>${x}</b>（${NAMES[x]}）。${parts.join('')}這回合付了 ${c.total}、拿回 ${pay}，所以<b class="${net>=0?'pos':'neg'}">${net>=0?'淨賺':'淨虧'} ${Math.abs(net)}</b>。`;
-    S.phase='result';render();
+/* ---------- views ---------- */
+const VIEWS={street:'vStreet',pinball:'vPinball',rings:'vRings',dice:'vDice'};
+let view='street';
+function route(){
+  const h=location.hash.slice(1);view=VIEWS[h]?h:'street';
+  for(const [k,id] of Object.entries(VIEWS))$(id).hidden=k!==view;
+  $('backBtn').hidden=view==='street';
+  if(view==='pinball')pbDraw();
+  if(view==='rings')rgRender();
+  if(view==='dice')dRender();
+  scrollTo(0,0);
+}
+addEventListener('hashchange',route);
+
+/* ---------- pinball ---------- */
+const R=10,PAY=[100,20,8,4,2,1,2,4,8,20,100],CH=[1,10,45,120,210,252,210,120,45,10,1];
+const cv=$('pbC'),ctx=cv.getContext('2d');let balls=[],raf=0,G={};
+function geo(){
+  const W=cv.clientWidth,H=Math.min(W*1.05,640),dx=W/12.4,top=34,dy=Math.min(dx*.86,(H*0.55)/R);
+  G={W,H,dx,dy,top,y0:top+R*dy+8,yB:H-30};
+  const d=devicePixelRatio||1;
+  if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=W*d;cv.height=H*d;cv.style.height=H+'px';}
+  ctx.setTransform(d,0,0,d,0,0);
+}
+const px=(j,r)=>G.W/2+(j-r/2)*G.dx;
+function pbDraw(){
+  if(view!=='pinball')return;
+  geo();const {W,H,dx,dy,top,y0,yB}=G,bins=S.pb.bins,n=bins.reduce((a,b)=>a+b,0);
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#3fe0c5';
+  for(let r=0;r<R;r++)for(let j=0;j<=r;j++){ctx.beginPath();ctx.arc(px(j,r),top+r*dy,3.2,0,7);ctx.fill();}
+  const exp=CH.map(c=>n*c/1024),mx=Math.max(1,...bins,...exp);
+  for(let k=0;k<=R;k++){
+    const x=px(k,R),h=bins[k]/mx*(yB-y0);
+    ctx.fillStyle='#4c1837';ctx.fillRect(x-dx*.44,y0,dx*.88,yB-y0);
+    ctx.fillStyle=PAY[k]>=20?'#ff7aa8':'#3fe0c5';ctx.fillRect(x-dx*.44,yB-h,dx*.88,h);
+    ctx.fillStyle=PAY[k]>=20?'#ff7aa8':'#ffe7b3';ctx.font=`900 ${Math.max(12,dx*.32)}px "Noto Sans TC"`;ctx.textAlign='center';
+    ctx.fillText(PAY[k],x,yB+20);
+    if(bins[k]){ctx.fillStyle='#fff3e6';ctx.font=`700 12px "Noto Sans TC"`;ctx.fillText(bins[k],x,yB-h-4);}
+  }
+  if(n>=10){ctx.strokeStyle='#e8382f';ctx.lineWidth=3;ctx.beginPath();
+    exp.forEach((e,k)=>{const x=px(k,R),y=yB-e/mx*(yB-y0);k?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();}
+  const now=performance.now(),SEG=reduce?0:110;
+  for(const b of balls){
+    const f=(now-b.t0)/SEG,i=Math.floor(f),fr=f-i;
+    const pt=m=>m<=0?[G.W/2,top-dy]:m<=R?[px(b.js[m-1],m-1),top+(m-1)*dy-7]:[px(b.k,R),yB-8];
+    const [ax,ay]=pt(i),[bx,by]=pt(i+1);
+    const x=ax+(bx-ax)*fr,y=ay+(by-ay)*fr-Math.sin(Math.PI*fr)*dy*.35;
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();
+  }
+}
+function pbTick(){
+  const now=performance.now(),SEG=reduce?0:110;
+  balls=balls.filter(b=>{
+    if((now-b.t0)/SEG<R+1)return true;
+    S.pb.bins[b.k]++;earn('pinball',PAY[b.k]);
+    if(PAY[b.k]>=20)floatTxt(cv.parentNode,`+${PAY[b.k]}！`,px(b.k,R)+14,G.yB-40);
+    wallet();pbStat();return false;
+  });
+  pbDraw();
+  raf=balls.length?requestAnimationFrame(pbTick):0;
+}
+function drop(n){
+  if(S.tickets<n)return;
+  pay('pinball',n);wallet();
+  const t=performance.now();
+  for(let i=0;i<n;i++){let j=0;const js=[0];for(let r=0;r<R;r++){j+=Math.random()<.5?0:1;js.push(j);}
+    balls.push({js:js.slice(0,R),k:j,t0:t+i*(reduce?0:160)});}
+  if(!raf)raf=requestAnimationFrame(pbTick);
+  pbStat();
+}
+function pbStat(){
+  const s=S.st.pinball,n=S.pb.bins.reduce((a,b)=>a+b,0),edge=S.pb.bins[0]+S.pb.bins[10];
+  $('pbStat').innerHTML=`<span>放過的珠子</span><b>${n} 顆</b><span>掉到最邊邊（100 點）</span><b>${edge} 顆</b><span>這攤花了 / 拿到</span><b>${s.t} 券 / ${s.p} 點</b><span>每券平均拿到</span><b>${s.t?(s.p/s.t).toFixed(1):'—'} 點</b>`;
+  $('pb1').disabled=S.tickets<1;$('pb10').disabled=S.tickets<10;
+}
+$('pb1').addEventListener('click',()=>drop(1));
+$('pb10').addEventListener('click',()=>drop(10));
+const pbRO=new ResizeObserver(()=>pbDraw());pbRO.observe(cv);
+
+/* ---------- ring toss ---------- */
+const ROWS={near:{w:45,pts:2,y:330,s:1.25,name:'近排'},mid:{w:22,pts:5,y:240,s:.95,name:'中排'},far:{w:8,pts:15,y:160,s:.7,name:'遠排'}};
+let zoneL=30,aimT0=performance.now(),aimRaf=0,flying=false;
+const rgS=$('rgS');
+function bottle(x,y,s,c){return `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-11" y="-46" width="22" height="46" rx="7" fill="${c}"/><rect x="-5" y="-62" width="10" height="18" fill="${c}"/><rect x="-11" y="-30" width="22" height="10" fill="#fff3e6" opacity=".7"/></g>`;}
+function rgBase(){
+  let s=`<rect width="600" height="400" fill="#4c1837"/><rect y="0" width="600" height="70" fill="#3a1029"/>`;
+  for(let k=0;k<12;k++)s+=`<path d="M${k*50} 70 h50 v14 a25 14 0 0 1 -50 0z" fill="${k%2?'#fff3e6':'#ff7aa8'}"/>`;
+  s+=`<text x="300" y="46" text-anchor="middle" font-size="30" fill="#ffe7b3" class="sign">套圈圈</text>`;
+  for(const [k,r] of Object.entries(ROWS)){
+    s+=`<rect x="40" y="${r.y}" width="520" height="${10*r.s}" rx="3" fill="#24091a" opacity=".55"/>`;
+    for(let i=0;i<6;i++)s+=bottle(80+i*88,r.y,r.s,k==='far'?'#ff7aa8':k==='mid'?'#ffe7b3':'#3fe0c5');
+    s+=`<text x="584" y="${r.y-8}" text-anchor="end" font-size="${14*r.s+4}" font-weight="900" fill="#fff3e6">${r.pts} 點</text>`;
+  }
+  s+=`<g id="rgFx"></g>`;
+  rgS.innerHTML=s;
+}
+function rgRender(){
+  const rg=S.rg,r=ROWS[rg.row];
+  for(const b of $('rgRow').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.r===rg.row);
+  $('rgZ').style.left=zoneL+'%';$('rgZ').style.width=r.w+'%';
+  $('rgRings').innerHTML=rg.rings?Array.from({length:rg.rings},()=>'<i></i>').join(''):'<span class="how">沒有圈了，買 3 個再丟</span>';
+  $('rgGo').disabled=$('rgBlind').disabled=!rg.rings||flying;
+  $('rgBuy').disabled=S.tickets<1;
+  $('rgBars').innerHTML=Object.entries(ROWS).map(([k,v])=>{const [n,h]=rg.rows[k];
+    return `<div class="bar"><b>${v.name}</b><div><span style="width:${n?h/n*100:0}%"></span><em style="left:${v.w}%"></em></div><span>${h}/${n}${n?`（${Math.round(h/n*100)}%）`:''}</span></div>`;}).join('');
+  const s=S.st.rings;
+  $('rgStat').innerHTML=`<span>這攤花了 / 拿到</span><b>${s.t} 券 / ${s.p} 點</b><span>每券平均拿到</span><b>${s.t?(s.p/s.t).toFixed(1):'—'} 點</b>`;
+  if(!aimRaf&&view==='rings')aim();
+}
+function markerPos(){const t=((performance.now()-aimT0)/1100)%2;return (t<1?t:2-t)*100;}
+function aim(){
+  if(view!=='rings'||flying||!S.rg.rings){aimRaf=0;if(!flying)$('rgK').style.left=S.rg.rings?$('rgK').style.left:'0%';return;}
+  $('rgK').style.left=markerPos()+'%';aimRaf=requestAnimationFrame(aim);
+}
+function toss(pos){
+  if(!S.rg.rings||flying)return;
+  const rg=S.rg,r=ROWS[rg.row],hit=pos>=zoneL&&pos<=zoneL+r.w;
+  $('rgK').style.left=pos+'%';
+  rg.rings--;rg.rows[rg.row][0]++;flying=true;cancelAnimationFrame(aimRaf);aimRaf=0;
+  const bi=Math.floor(Math.random()*6),tx=80+bi*88,ty=r.y-62*r.s+4,mx=hit?tx:tx+(Math.random()<.5?-38:38),my=hit?ty+30*r.s:r.y-6;
+  const fx=rgS.querySelector('#rgFx');const ring=document.createElementNS(NS,'ellipse');
+  ring.setAttribute('fill','none');ring.setAttribute('stroke','#ff7aa8');ring.setAttribute('stroke-width',6);fx.appendChild(ring);
+  const t0=performance.now(),D=reduce?1:650;
+  const step=()=>{
+    const f=Math.min(1,(performance.now()-t0)/D),x=300+(mx-300)*f,y=390+(my-390)*f-Math.sin(Math.PI*f)*120,sc=1.4-(1.4-r.s)*f;
+    ring.setAttribute('cx',x);ring.setAttribute('cy',y);ring.setAttribute('rx',22*sc);ring.setAttribute('ry',8*sc);
+    if(f<1)return requestAnimationFrame(step);
+    if(hit){rg.rows[rg.row][1]++;earn('rings',r.pts);$('rgMsg').innerHTML=`<span class="win">套中了！+${r.pts} 點</span>`;}
+    else{ring.setAttribute('opacity','.35');$('rgMsg').innerHTML=`<span class="lose">差一點，沒套中。</span>`;setTimeout(()=>ring.remove(),900);}
+    while(fx.children.length>8)fx.firstChild.remove();
+    flying=false;zoneL=Math.random()*(100-ROWS[rg.row].w);aimT0=performance.now()-Math.random()*2200;
+    wallet();rgRender();
   };
-  if(reduce){finish();return;}
-  let t=0;const id=setInterval(()=>{dieHTML($('d1'),die());dieHTML($('d2'),die());$('eq').textContent='…';if(++t>9){clearInterval(id);finish();}},70);
+  step();
 }
+$('rgRow').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.rg.row=b.dataset.r;zoneL=Math.random()*(100-ROWS[S.rg.row].w);rgRender();});
+$('rgGo').addEventListener('click',()=>toss(markerPos()));
+$('rgBlind').addEventListener('click',()=>toss(Math.random()*100));
+$('rgBuy').addEventListener('click',()=>{if(S.tickets<1)return;pay('rings',1);S.rg.rings+=3;$('rgMsg').textContent='買了 3 個圈。';wallet();rgRender();});
+addEventListener('keydown',e=>{if(view==='rings'&&e.code==='Space'&&!e.target.closest('button')){e.preventDefault();toss(markerPos());}});
 
-function next(){
-  if(S.round>=ROUNDS||S.chips<=0){S.phase='over';render();return;}
-  S.round++;S.bets={};S.dbl={};S.ins=false;S.phase='bet';S.msg='';market();render();
+/* ---------- 十八啦 ---------- */
+function score(d){
+  const c={};d.forEach(v=>c[v]=(c[v]||0)+1);
+  for(const v in c)if(c[v]===4)return 100+ +v;
+  let best=-1;
+  for(const v in c)if(c[v]>=2){const rest=[...d];rest.splice(rest.indexOf(+v),1);rest.splice(rest.indexOf(+v),1);best=Math.max(best,rest[0]+rest[1]);}
+  return best<0?null:best;
 }
-
-$('board').addEventListener('click',e=>{
-  const b=e.target.closest('button[data-a]');if(!b||S.phase!=='bet')return;
-  const s=+b.closest('.plot').dataset.s,a=b.dataset.a;
-  if(a==='p'){S.bets[s]=bet(s)+S.chip;if(costs().total>S.chips){S.bets[s]-=S.chip;S.msg='籌碼不夠了。';}else S.msg='';}
-  if(a==='m')S.bets[s]=Math.max(0,bet(s)-S.chip);
-  if(a==='d')S.dbl[s]=!S.dbl[s];
-  render();
+const sName=r=>r==null?'沒點':r>=100?`一色（${r-100}）`:r===12?'十八！':r===3?'逼機（3 點）':r+' 點';
+const DIST={};let VALID=0,NOPT=0;
+for(let a=1;a<7;a++)for(let b=1;b<7;b++)for(let c=1;c<7;c++)for(let d=1;d<7;d++){const s=score([a,b,c,d]);if(s==null)NOPT++;else{DIST[s]=(DIST[s]||0)+1;VALID++;}}
+const RANKS=Object.keys(DIST).map(Number).sort((a,b)=>a-b);
+const pr=r=>(DIST[r]||0)/VALID;
+const winP=k=>RANKS.filter(r=>r>k).reduce((t,r)=>t+pr(r),0);
+const pct=x=>(x*100).toFixed(x<.1?1:0)+'%';
+function pairIdx(d,s){ // which dice form the removed pair
+  if(s==null)return [];if(s>=100)return [0,1,2,3];
+  for(let v=6;v>0;v--){const ix=d.map((x,i)=>x===v?i:-1).filter(i=>i>=0);if(ix.length>=2){const rest=d.filter((_,i)=>i!==ix[0]&&i!==ix[1]);if(rest[0]+rest[1]===s)return ix.slice(0,2);}}
+  return [];
+}
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const dieH=(v,hl)=>`<div class="die ${hl?'pair':''}">${Array.from({length:9},(_,i)=>`<i class="${v&&PIPS[v].includes(i)?(v===1||v===4?'p r':'p'):''}"></i>`).join('')}</div>`;
+function handH(d,s){const pi=pairIdx(d,s);return (d||[0,0,0,0]).map((v,i)=>dieH(v,pi.includes(i))).join('');}
+let dBusy=false;
+function rollUntil(who,done){
+  const el=$(who==='k'?'dkD':'dpD'),lab=$(who==='k'?'dkS':'dpS');let tries=0;
+  const one=()=>{
+    const d=Array.from({length:4},()=>1+Math.floor(Math.random()*6)),s=score(d);tries++;
+    const show=()=>{el.innerHTML=handH(d,s);lab.textContent=s==null?'沒點，重擲…':sName(s);
+      if(s==null)setTimeout(one,reduce?0:450);else done(d,s,tries);};
+    if(reduce)return show();
+    let n=0;const id=setInterval(()=>{el.innerHTML=handH(Array.from({length:4},()=>1+Math.floor(Math.random()*6)),null);if(++n>6){clearInterval(id);show();}},60);
+  };
+  one();
+}
+function dRender(){
+  const k=S.dk;
+  if(!dBusy){$('dkD').innerHTML=handH(k.k,k.ks);$('dpD').innerHTML=handH(k.p,k.ps);
+    $('dkS').textContent=k.k?sName(k.ks):'—';$('dpS').textContent=k.p?sName(k.ps):'—';}
+  let b='';
+  if(k.phase==='idle'||k.phase==='done')b=`<button class="go" data-d="open" ${S.tickets<2?'disabled':''}>${k.phase==='done'?'再一局':'開一局'}（2 券）</button>`;
+  if(k.phase==='decide')b=`<button class="go" data-d="raise" ${S.tickets<2?'disabled':''}>加碼（再 2 券）</button><button class="mint" data-d="roll">照擲</button><button data-d="fold">認輸（退 1 券）</button>`;
+  $('dBtns').innerHTML=dBusy?'':b;
+  if(k.phase==='idle'&&!dBusy)$('dMsg').textContent='按「開一局」，老闆會先擲。';
+  const s=S.st.dice;
+  $('dStat').innerHTML=`<span>這攤花了 / 拿到</span><b>${s.t} 券 / ${s.p} 點</b><span>每券平均拿到</span><b>${s.t?(s.p/s.t).toFixed(1):'—'} 點</b>`;
+  const cols=RANKS.filter(r=>r<100).map(r=>({l:r===12?'十八':r===3?'逼機':r,p:pr(r),hi:k.ks===r||k.ps===r,t:sName(r)}));
+  cols.push({l:'一色',p:RANKS.filter(r=>r>=100).reduce((t,r)=>t+pr(r),0),hi:k.ks>=100||k.ps>=100,t:'一色'});
+  const mx=Math.max(...cols.map(c=>c.p));
+  $('dDist').innerHTML=cols.map(c=>`<div class="${c.hi?'hi':''}" style="height:${c.p/mx*100}%" title="${c.t}：${pct(c.p)}"></div>`).join('');
+  $('dAxis').innerHTML=cols.map(c=>`<span>${c.l}</span>`).join('');
+}
+$('dBtns').addEventListener('click',e=>{
+  const a=e.target.closest('[data-d]')?.dataset.d,k=S.dk;if(!a||dBusy)return;
+  if(a==='open'){
+    if(S.tickets<2)return;pay('dice',2);k.bet=2;k.p=k.ps=null;k.k=k.ks=null;k.phase='rolling';dBusy=true;wallet();dRender();
+    $('dpD').innerHTML=handH(null,null);$('dpS').textContent='—';
+    $('dMsg').textContent='老闆擲骰中…';
+    rollUntil('k',(d,s)=>{k.k=d;k.ks=s;k.phase='decide';dBusy=false;
+      const w=winP(s),t=pr(s);
+      $('dMsg').innerHTML=`老闆擲出 <b>${sName(s)}</b>。你擲贏的機會是 <b class="win">${pct(w)}</b>，平手 ${pct(t)}，輸 ${pct(1-w-t)}。要怎麼做？`;
+      dRender();});
+  }
+  if(a==='raise'||a==='roll'){
+    if(a==='raise'){if(S.tickets<2)return;pay('dice',2);k.bet+=2;wallet();}
+    k.phase='rolling';dBusy=true;dRender();$('dMsg').textContent='換你擲…';
+    rollUntil('p',(d,s,tries)=>{k.p=d;k.ps=s;dBusy=false;k.phase='done';
+      const re=tries>1?`（重擲了 ${tries-1} 次才有點）`:'';
+      if(s>k.ks){const g=k.bet*6;earn('dice',g);$('dMsg').innerHTML=`你擲出 <b>${sName(s)}</b>${re}，<span class="win big">贏了！+${g} 點</span>`;}
+      else if(s===k.ks){S.tickets+=k.bet;S.st.dice.t-=k.bet;$('dMsg').innerHTML=`你擲出 <b>${sName(s)}</b>${re}，平手，退你 ${k.bet} 券。`;}
+      else $('dMsg').innerHTML=`你擲出 <b>${sName(s)}</b>${re}，<span class="lose big">輸了</span>，${k.bet} 券歸老闆。`;
+      k.hist[s]=(k.hist[s]||0)+1;wallet();dRender();});
+  }
+  if(a==='fold'){S.tickets+=1;S.st.dice.t-=1;k.phase='done';$('dMsg').textContent='你認輸了，退你 1 券。';wallet();dRender();}
 });
-$('chipSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.chip=+b.dataset.c;render();}});
-$('insBox').addEventListener('change',e=>{S.ins=e.target.checked;render();});
-$('clearBtn').addEventListener('click',()=>{S.bets={};S.dbl={};S.ins=false;S.msg='';render();});
-$('repeatBtn').addEventListener('click',()=>{if(!S.prev)return;S.bets={...S.prev.bets};S.dbl={...S.prev.dbl};S.ins=S.prev.ins;S.msg=costs().total>S.chips?'籌碼不足以沿用上回合，請減少下注。':'已沿用上回合的下注（注意賠率已變動）。';render();});
-$('hintBtn').addEventListener('click',()=>{S.hint=!S.hint;render();});
-$('goBtn').addEventListener('click',()=>S.phase==='result'?next():roll());
-$('ovBtn').addEventListener('click',()=>{const keepSim=S.sim;fresh();S.sim=keepSim;S.tut=null;render();});
-document.querySelector('.side').addEventListener('click',e=>{
-  const b=e.target.closest('[data-sim]');
-  if(b){for(let i=+b.dataset.sim;i--;){const x=die()+die();S.sim[x]=(S.sim[x]||0)+1;}render();}
-  if(e.target.id==='simClr'){S.sim={};S.hist={};render();}
-});
+$('dSecret').innerHTML=`<p>4 顆骰子一共有 6×6×6×6＝<b>1296 種</b>結果。其中 <b>${NOPT} 種</b>沒有一對（沒點要重擲），大約每 ${(1296/NOPT).toFixed(1)} 次就會遇到一次。</p>
+<p>有點的 ${VALID} 種結果裡：十八（12 點）佔 <b>${pct(pr(12))}</b>，逼機（3 點）佔 <b>${pct(pr(3))}</b>，一色加起來只有 <b>${pct(RANKS.filter(r=>r>=100).reduce((t,r)=>t+pr(r),0))}</b>。最常出現的是 <b>${sName(RANKS.reduce((a,b)=>pr(b)>pr(a)?b:a))}</b>。</p>
+<p>老闆擲出 7 點時，你贏的機會是 <b>${pct(winP(7))}</b>；老闆擲出十八時，只剩 <b>${pct(winP(12))}</b>（要擲出一色才贏）。所以：老闆點數小就加碼，老闆擲出十八就認輸，長期最划算。</p>`;
 
-function renderTut(){
-  const on=S.tut!=null;$('tut').classList.toggle('show',on&&S.phase!=='over');
-  if(!on)return;const k=S.tut,[h,b,eg]=TUT[k];
-  $('tutH').textContent=h;
-  $('tutB').innerHTML=`<p>${b}</p><div class="pic">${eg}</div>`;
-  $('tutDots').innerHTML=TUT.map((_,i)=>`<i class="${i===k?'on':''}"></i>`).join('');
-  $('tutPrev').textContent=k?'上一步':'跳過';
-  $('tutNext').textContent=k===TUT.length-1?'開始玩':'下一步';
+/* ---------- end ---------- */
+function checkEnd(){
+  if(S.done)return;
+  const all=S.owned.length===PRIZES.length;
+  const left=PRIZES.filter(p=>!S.owned.includes(p.id));
+  const stuck=S.tickets<1&&!S.rg.rings&&!balls.length&&S.dk.phase!=='decide'&&!dBusy&&!flying&&!left.some(p=>p.cost<=S.points);
+  if(!all&&!stuck)return;
+  S.done=true;
+  $('ovH').textContent=all?'你把獎品架搬空了！':'遊戲券用完了';
+  $('ovP').textContent=all?`還剩 ${S.tickets} 張券、${S.points} 點。你是今晚的逢甲夜市王！`:`你換到了 ${S.owned.length} 隻布偶。下次試試看把券花在「每券平均」比較高的攤位。`;
+  const rows=Object.entries(BOOTHS).map(([k,n])=>{const s=S.st[k];return [n,s.t,s.p,s.t?s.p/s.t:0];});
+  $('ovT').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[1]?r[3].toFixed(1):'—'}</td></tr>`).join('');
+  const best=rows.filter(r=>r[1]).sort((a,b)=>b[3]-a[3])[0];
+  $('ovL').textContent=best?`你在「${best[0]}」每張券換到最多點。照老闆的祕密算，平均每券：彈珠台 3.3 點、套圈圈亂丟 2.7～3.6 點、十八啦約 3 點（會加碼認輸會更多）。玩的次數少時，運氣影響很大！`:'';
+  $('over').classList.add('show');
 }
-$('learn').innerHTML=TUT.slice(0,5).map(([h,b,eg])=>`<div><h3>${h}</h3><p>${b}<span class="eg">${eg}</span></p></div>`).join('');
-$('helpBtn').addEventListener('click',()=>{S.tut=0;render();$('tutNext').focus();});
-$('tutPrev').addEventListener('click',()=>{S.tut=S.tut?S.tut-1:null;render();});
-$('tutNext').addEventListener('click',()=>{S.tut=S.tut<TUT.length-1?S.tut+1:null;render();});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&S.tut!=null){S.tut=null;render();}});
+$('ovBtn').addEventListener('click',()=>{fresh();$('over').classList.remove('show');wallet();pbStat();rgRender();dRender();location.hash='street';route();});
 
-window.claude?.hot?.snapshot(()=>S.phase==='rolling'?{...S,phase:'bet'}:S);
-const start=d=>{if(d&&d.odds&&d.phase){S=d;}else{fresh();let seen=false;try{seen=localStorage.getItem('dice-tut')==='1';localStorage.setItem('dice-tut','1');}catch(e){}S.tut=seen?null:0;}render();};
+/* ---------- boot ---------- */
+window.claude?.hot?.snapshot(()=>S);
+const start=d=>{
+  if(d&&d.st&&d.pb){S=d;if(S.dk.phase==='rolling'){S.tickets+=S.dk.bet;S.st.dice.t-=S.dk.bet;S.dk.phase='idle';}}else fresh();
+  scene();rgBase();wallet();pbStat();rgRender();dRender();route();
+};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 }
 </script>
